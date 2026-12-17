@@ -2590,6 +2590,24 @@ object LiveUpdateNotifier {
                 val inTrigger = codeTriggerRanges.any {
                     it.first <= valueRange.first && valueRange.last <= it.last
                 }
+                if (OtpCandidatePolicy.isLikelyCalendarYear(
+                        textLower = combinedLower,
+                        digits = digits,
+                        start = valueRange.first,
+                        endExclusive = valueRange.last + 1,
+                        inTrigger = inTrigger
+                    )
+                ) {
+                    continue
+                }
+                if (!inTrigger && OtpCandidatePolicy.isLikelyRequestOrReferenceCandidate(
+                        textLower = combinedLower,
+                        start = valueRange.first,
+                        endExclusive = valueRange.last + 1
+                    )
+                ) {
+                    continue
+                }
                 if (!inTrigger && isLikelyMoneyCandidate(
                         combinedLower,
                         valueRange.first,
