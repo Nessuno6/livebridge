@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "samsung-build" ]
   pull_request:
     branches: [ "main" ]
 
@@ -30,5 +30,23 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Generate temporary release keystore
+        run: |
+          keytool -genkey -v -keystore android/release.jks -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias livebridge -storepass livebridge123 -keypass livebridge123 \
+            -dname "CN=LiveBridge, OU=Dev, O=LiveBridge, L=Unknown, ST=Unknown, C=US"
+          cat <<EOF > android/key.properties
+          storePassword=livebridge123
+          keyPassword=livebridge123
+          keyAlias=livebridge
+          storeFile=release.jks
+          EOF
+
+      - name: Build Samsung release APK
+        run: flutter build apk --release --target-platform android-arm64
+
+      - name: Upload Samsung APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: livebridge-samsung-release
+          path: build/app/outputs/flutter-apk/app-release.apk
