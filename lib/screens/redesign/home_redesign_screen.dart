@@ -506,7 +506,7 @@ class _HomeRedesignScreenState extends State<HomeRedesignScreen>
   Future<void> _openGithub() async {
     unawaited(LiveBridgeHaptics.openSurface());
     final bool opened = await _launchExternalUrl(
-      Uri.parse('https://github.com/appsfolder/livebridge'),
+      Uri.parse('https://github.com/Nessuno6/livebridge'),
     );
     if (!opened && mounted) {
       showLbToast(context, message: AppStrings.of(context).githubOpenFailed);
@@ -776,7 +776,7 @@ class _HomeRedesignScreenState extends State<HomeRedesignScreen>
               title: _statusCardTitle(strings),
               isActive: _displayMasterSwitchValue,
               secondaryText: strings.statusByPrefix,
-              secondaryAccentText: 'appsfolder',
+              secondaryAccentText: 'Nessuno6',
               secondaryAccentOnTap: () {
                 unawaited(_openGithub());
               },

@@ -1978,19 +1978,21 @@ object LiveUpdateNotifier {
             )
             builder.setContentIntent(proxyPendingIntent)
         }
-        copySourceActions(
-            context = context,
-            source = source,
-            builder = builder,
-            maxActions = if (otpOverride != null) {
-                MAX_MIRRORED_ACTIONS - 1
-            } else {
-                MAX_MIRRORED_ACTIONS
-            },
-            preferMediaControls = preferMediaControls,
-            mediaPlaybackIsPlaying = mediaPlaybackIsPlaying,
-            useMediaActionSymbols = useMediaActionSymbols
-        )
+        if (preferMediaControls || callMirrorActive) {
+            copySourceActions(
+                context = context,
+                source = source,
+                builder = builder,
+                maxActions = if (otpOverride != null) {
+                    MAX_MIRRORED_ACTIONS - 1
+                } else {
+                    MAX_MIRRORED_ACTIONS
+                },
+                preferMediaControls = preferMediaControls,
+                mediaPlaybackIsPlaying = mediaPlaybackIsPlaying,
+                useMediaActionSymbols = useMediaActionSymbols
+            )
+        }
 
         if (hasProgress) {
             if (indeterminate || progressMax <= 0) {

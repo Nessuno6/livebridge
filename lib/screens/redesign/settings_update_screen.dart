@@ -32,11 +32,11 @@ class SettingsUpdateScreen extends StatefulWidget {
 class _SettingsUpdateScreenState extends State<SettingsUpdateScreen>
     with SingleTickerProviderStateMixin {
   static const String _projectGithubUrl =
-      'https://github.com/appsfolder/livebridge';
+      'https://github.com/Nessuno6/livebridge';
   static const String _projectDownloadPageUrl =
-      'https://appsfolder.github.io/livebridge/';
+      'https://github.com/Nessuno6/livebridge/releases';
   static const String _latestReleaseApiUrl =
-      'https://api.github.com/repos/appsfolder/livebridge/releases/latest';
+      'https://api.github.com/repos/Nessuno6/livebridge/releases/latest';
 
   bool _updateChecksEnabled = true;
   bool _updateAvailable = false;

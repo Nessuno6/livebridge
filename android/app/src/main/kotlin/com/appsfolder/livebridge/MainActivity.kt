@@ -1335,7 +1335,7 @@ class MainActivity : FlutterActivity() {
         private const val MAX_ICON_CACHE_SIZE = 512
         private const val UPDATE_CHANNEL_ID = "livebridge_update_checks"
         private const val UPDATE_NOTIFICATION_ID = 32001
-        private const val DEFAULT_RELEASES_URL = "https://appsfolder.github.io/livebridge/"
+        private const val DEFAULT_RELEASES_URL = "https://github.com/Nessuno6/livebridge/releases"
 
         private val installedAppsCacheLock = Any()
         private var installedAppsCache: List<Map<String, Any>>? = null

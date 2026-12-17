@@ -26,17 +26,17 @@ class LiveBridgeHomePage extends StatefulWidget {
 class _LiveBridgeHomePageState extends State<LiveBridgeHomePage>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   static const String _projectGithubUrl =
-      'https://github.com/appsfolder/livebridge';
+      'https://github.com/Nessuno6/livebridge';
   static const String _projectDownloadPageUrl =
-      'https://appsfolder.github.io/livebridge/';
+      'https://github.com/Nessuno6/livebridge/releases';
   static const String _projectDownloadSectionUrl =
-      'https://appsfolder.github.io/livebridge/#download';
+      'https://github.com/Nessuno6/livebridge/releases/latest';
   static const String _projectGithubBugReportUrl =
-      'https://github.com/appsfolder/livebridge/issues/new/choose?template=bug_report.yml';
+      'https://github.com/Nessuno6/livebridge/issues/new/choose?template=bug_report.yml';
   static const String _latestReleaseApiUrl =
-      'https://api.github.com/repos/appsfolder/livebridge/releases/latest';
+      'https://api.github.com/repos/Nessuno6/livebridge/releases/latest';
   static const String _dictionaryRawUrl =
-      'https://raw.githubusercontent.com/appsfolder/livebridge/refs/heads/main/android/app/src/main/assets/liveupdate_dictionary.json';
+      'https://raw.githubusercontent.com/Nessuno6/livebridge/refs/heads/main/android/app/src/main/assets/liveupdate_dictionary.json';
   static const bool _dictionaryAutoSyncEnabled = false;
   static const Duration _updateCheckInterval = Duration(hours: 6);
   static const String _expandableSettingNativeProgress = 'native_progress';
