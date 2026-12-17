@@ -1,129 +1,137 @@
-# LiveBridge
+# LiveBridge (Samsung One UI 9 Edition)
 
-LiveBridge is a Flutter Android app with native Kotlin logic that converts regular notifications into Android Live Updates (Live Activity-like UX on Android 16+)
+LiveBridge is a pure native Android (**Kotlin + Jetpack Compose**) app styled to the **Samsung One UI 9** design system that converts regular notifications into **Android 16+ Live Updates** (Now Bar / Live Activity-style ongoing chips and cards).
+
+> Based on the original [LiveBridge](https://appsfolder.github.io/livebridge/) project, rewritten from Flutter to native Jetpack Compose with Samsung One UI 9 UI/UX and notification engine improvements in this fork ([`Nessuno6/livebridge`](https://github.com/Nessuno6/livebridge)).
+
+---
 
 ## Download
 
-If you just want to install the app, use the download page:
+Get the latest signed APK directly from GitHub Releases (or use the built-in updater inside **Settings → Updates**):
 
-- https://appsfolder.github.io/livebridge/
+- **Releases:** https://github.com/Nessuno6/livebridge/releases
 
-Before installing the APK:
+Before installing:
+- Requires **Android 16 (API 36)** or newer (tested on Galaxy S25 Ultra / One UI 9 and Galaxy Tab S12 Ultra / Android 17).
+- Grant **Notification Access** and **Post Notifications** inside **Home → Permissions**.
 
-- Use Android 16 or newer
-- Disable Play Protect during installation
-
-## Discussion
-
-For feature discussions, testing notes, and development topics, use the LiveBridge Telegram topics:
-
-- https://t.me/livebridge_dev
-
-## For Users
-
-LiveBridge is made for users first. You do not need to build the project yourself unless you want to contribute or test version changes.
+---
 
 ## Screenshots
 
-### First Slide
+### Phone — Light Mode (Galaxy S25 Ultra)
 
-![First Slide](assets/screenshots/FirstSlide-lb.png)
+| Home | Rules | Settings |
+| :---: | :---: | :---: |
+| ![Home Light](assets/screenshots/oneui-phone-home-light.png) | ![Rules Light](assets/screenshots/oneui-phone-rules-light.png) | ![Settings Light](assets/screenshots/oneui-phone-settings-light.png) |
 
-### Second Slide
+### Phone — True-Black Dark Mode (Galaxy S25 Ultra)
 
-![Second Slide](assets/screenshots/SecondSlide-lb.png)
+| Home | Rules | Settings |
+| :---: | :---: | :---: |
+| ![Home Dark](assets/screenshots/oneui-phone-home-dark.png) | ![Rules Dark](assets/screenshots/oneui-phone-rules-dark.png) | ![Settings Dark](assets/screenshots/oneui-phone-settings-dark.png) |
 
-### Third Slide
+### Tablet — Adaptive Navigation Rail (Galaxy Tab S12 Ultra)
 
-![Third Slide](assets/screenshots/ThirdSlide-lb.png)
+| Home (Light) | Rules (Dark) |
+| :---: | :---: |
+| ![Tablet Home Light](assets/screenshots/oneui-tablet-home-light.png) | ![Tablet Rules Dark](assets/screenshots/oneui-tablet-rules-dark.png) |
 
-## Core features
+---
 
-- Converts progress notifications into Live Updates
-- Smart status detection (taxi, delivery, food order flows, even weather)
-- OTP code extraction from notifications
-- Real-time island navigation
-- App filtering modes
-- Per-app presentation overrides
-- Much, much more
+## What's New in This Build
 
-## Small features you'll love
+- **Pure Native Jetpack Compose + Samsung One UI 9 UI** — Rewritten from Flutter to native Android Compose with One UI 9 tokens (`#F3F3F5` light / `#010102` true-black dark), 26dp flat cards, collapsible hero headers, frosted floating glass bottom capsule, and an adaptive left navigation rail on `>= 600dp` tablets/foldables.
+- **Upload (`↑`) vs Download (`↓`) Transfer Arrows** — Progress Live Updates automatically distinguish uploads/backups (`↑45%`) from downloads/updates (`↓62%`) and auto-clear completed `100%` transfers.
+- **Smart Accessory Battery Filtering** — Connected-device battery notifications (Galaxy Buds, Galaxy Watch, Bluetooth accessories reporting `%`) are no longer mistaken for download progress bars, while wearable software/firmware updates are preserved.
+- **Original Notifications Hidden by Default** — Converted Live Updates (progress, Play Store downloads, OTPs, smart statuses, Wireless ADB, Link to Windows) automatically dismiss or snooze the duplicate source notification by default, with per-app overrides in **Rules → Per-App Behavior**.
+- **Notification Engine Refinements** — Inherits `source.color` accent colors, hides non-media/non-call action buttons on live cards, enables Wireless ADB detection by default, and includes the Korean parser dictionary fix.
+- **In-App GitHub Releases Updater** — Checks [`Nessuno6/livebridge`](https://github.com/Nessuno6/livebridge/releases) directly from **Home** and **Settings**.
 
-- Haptic feedback
-- Predictive back gesture
-- Edge-to-edge layout without app bars
-- Customizable parsing dictionaries
-- Dictionary auto-update
-- Decent FGS
-- Animated dynamic island
+---
 
-## Exclusive features
+## Core Features
 
-- Xiaomi's native Hyper Island (shout out to [D4vidDf](https://github.com/D4vidDf/HyperIsland-ToolKit))
+- **Progress & Transfers** — Native and text-based progress conversion with upload/download arrows and automatic completion cleanup.
+- **Smart Conversion** — Taxi, food/package delivery, calls, navigation, weather, VPN, and external devices (Link to Windows, USB/Wireless ADB).
+- **OTP Extraction** — Detects verification codes with optional one-tap copy / auto-copy.
+- **Network Speed Capsule** — Optional live download/upload speed chip with lock-screen visibility controls.
+- **Per-App Behavior & Bypass** — Customize icon/title/content sources, source channel exclusions, text filters, and per-app original-notification hiding.
+- **Custom Dictionaries & Backup** — Editable multi-language parsing dictionaries (`EN`, `RU`, `ES`, `DE`, `KO`, etc.) and `.lbst` settings backup & restore.
+- **Xiaomi Hyper Island Support** — Native Hyper Island integration powered by [HyperIsland-ToolKit](https://github.com/D4vidDf/HyperIsland-ToolKit).
 
-## Requirements
+---
 
-- Flutter SDK 3.35.7
-- Android SDK configured to compile and target Android 16
-- Android 16+ device
+## Requirements & Building from Source
 
-## Quick Start
+This project is now a pure Android Gradle project (no Flutter SDK required):
 
-Developer setup:
+- **JDK 21**
+- **Android SDK** with `compileSdk = 36` (`minSdk = 36`, `targetSdk = 36`)
 
-```bash
-flutter pub get
-flutter run
-```
-
-## Build
-
-Debug APK:
+### Unit Tests
 
 ```bash
-flutter build apk --debug
+cd android
+./gradlew testDebugUnitTest
 ```
 
-Release APK:
+### Debug APK
 
 ```bash
-flutter build apk --release
+cd android
+./gradlew assembleDebug
 ```
 
-## Permissions and Device Setup
+### Release APK
 
-For stable behavior, the app usually needs:
+Create `android/key.properties` pointing to your signing keystore, then run:
 
-- Notification Listener access
-- Notification permission for LiveBridge itself
-- Live Updates permission (where required by system/vendor)
-- Background activity/battery exclusion on some OEM ROMs
+```bash
+cd android
+./gradlew assembleRelease
+```
+
+The output APK is written to `android/app/build/outputs/apk/release/app-release.apk`.
+
+---
+
+## Permissions & Device Setup
+
+For reliable operation:
+- **Notification Listener access** (required to mirror notifications and hide originals)
+- **Post Notifications** permission for LiveBridge
+- **Live Updates / Promoted Ongoing** permission (on supported Android 16+ / One UI / OEM builds)
+- **Unrestricted battery / background activity** to prevent the OS from stopping the listener
+
+---
 
 ## Known Issues
 
-- On AOSP, app icon and label behavior may differ from OEM firmware
-- AoD and `isOngoing` behavior vary across OEM vendors
+- On AOSP, app icon and label behavior may differ from OEM firmware.
+- AoD and `isOngoing` behavior vary across OEM vendors.
+- Not supported on Chinese OriginOS or CMF devices; limited support on Nothing devices without Progress Glyph indicators.
 
-- NOT WORKING on Chinese OriginOS
-- NOT WORKING on CMF devices
-- Working badly on Nothing devices without Progress Glyph indicators
+---
 
-## Notes
+## Discussion
 
-- Feel free to open issues or pull requests. LiveBridge is under active development
-- Testing on multiple OEMs is highly recommended
+- LiveBridge community & dev topics: https://t.me/livebridge_dev
+
+---
 
 ## License
 
-LiveBridge is licensed under GPL-3.0-or-later. See [LICENSE](LICENSE).
+LiveBridge is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).
 
-Redistributed builds, forks, and modified versions must preserve the attribution
-notice in [NOTICE](NOTICE), clearly identify themselves as based on the original
-LiveBridge project, and provide corresponding source code when distributing
-APK builds or other binaries.
+Redistributed builds, forks, and modified versions must preserve attribution to the original LiveBridge project and provide corresponding source code when distributing APK builds or other binaries.
+
+---
 
 ## Credits
 
+- Original **LiveBridge** project ([appsfolder/livebridge](https://appsfolder.github.io/livebridge/))
 - [D4vidDf](https://github.com/D4vidDf/HyperIsland-ToolKit) for the Hyper Island toolkit
-- [RossSihovsk](https://github.com/RossSihovsk/LiveMedia) for the Live Media
-- [realMoai](https://github.com/realMoai/NowbarMeter) & [Mystery00](https://github.com/Mystery00/PixelMeter) for the Network stats
+- [RossSihovsk](https://github.com/RossSihovsk/LiveMedia) for Live Media
+- [realMoai](https://github.com/realMoai/NowbarMeter) & [Mystery00](https://github.com/Mystery00/PixelMeter) for Network stats
