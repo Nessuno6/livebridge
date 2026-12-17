@@ -179,14 +179,6 @@ fun HomeTabScreen(
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OneUiStatTile(
-                    caption = s.discussSubtitle,
-                    valueText = s.discussTitle,
-                    status = s.discussSubtitle,
-                    icon = painterResource(R.drawable.oui_list_ic_accessmsg),
-                    modifier = Modifier.weight(1f),
-                    onClick = { onOpenUrl(LiveBridgeConstants.TELEGRAM_URL) }
-                )
-                OneUiStatTile(
                     caption = s.accessTitle,
                     valueText = s.accessTitle,
                     status = if (state.hasPermissionIssues) s.permissionCheckRequired else s.permissionsAllSet,
@@ -591,21 +583,6 @@ fun SettingsTabScreen(
                     title = s.backupRestoreTitle,
                     showDivider = false,
                     onClick = { onNavigate(Routes.SETTINGS_BACKUP) }
-                )
-            }
-        }
-
-        item(key = "settings-support-list") {
-            Spacer(Modifier.height(12.dp))
-            OneUiCardGroup {
-                OneUiListRow(
-                    title = s.supportLiveBridgeTitle,
-                    onClick = { onNavigate(Routes.SETTINGS_SUPPORT) }
-                )
-                OneUiListRow(
-                    title = s.reportBug,
-                    showDivider = false,
-                    onClick = { onNavigate(Routes.SETTINGS_REPORT_BUG) }
                 )
             }
         }

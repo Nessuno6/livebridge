@@ -1,11 +1,15 @@
 package com.appsfolder.livebridge.liveupdate
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
 class ConverterPrefs(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     internal fun runtimeSettingsSnapshot(): Map<String, *> = prefs.all
@@ -643,24 +647,47 @@ class ConverterPrefs(context: Context) {
     }
 
     fun getOtpPackageRulesRaw(): String {
+        ensureDefaultOtpSelectionInitialized()
         return prefs.getString(KEY_OTP_PACKAGE_RULES, "") ?: ""
     }
 
     fun setOtpPackageRulesRaw(value: String?) {
         val normalized = value?.trim().orEmpty()
         prefs.edit()
+            .putBoolean(KEY_OTP_DEFAULT_APPS_SEEDED, true)
             .putString(KEY_OTP_PACKAGE_RULES, normalized)
             .apply()
     }
 
     fun getOtpPackageMode(): String {
-        val raw = prefs.getString(KEY_OTP_PACKAGE_MODE, PackageMode.ALL.id) ?: PackageMode.ALL.id
+        ensureDefaultOtpSelectionInitialized()
+        val raw = prefs.getString(KEY_OTP_PACKAGE_MODE, PackageMode.INCLUDE.id) ?: PackageMode.INCLUDE.id
         return PackageMode.from(raw).id
     }
 
     fun setOtpPackageMode(value: String?) {
         val mode = PackageMode.from(value)
-        prefs.edit().putString(KEY_OTP_PACKAGE_MODE, mode.id).apply()
+        prefs.edit()
+            .putBoolean(KEY_OTP_DEFAULT_APPS_SEEDED, true)
+            .putString(KEY_OTP_PACKAGE_MODE, mode.id)
+            .apply()
+    }
+
+    private fun ensureDefaultOtpSelectionInitialized() {
+        if (prefs.getBoolean(KEY_OTP_DEFAULT_APPS_SEEDED, false)) {
+            return
+        }
+        val existingRules = prefs.getString(KEY_OTP_PACKAGE_RULES, "").orEmpty().trim()
+        if (existingRules.isNotEmpty()) {
+            prefs.edit().putBoolean(KEY_OTP_DEFAULT_APPS_SEEDED, true).apply()
+            return
+        }
+        val defaultPackages = resolveDefaultOtpPackages(appContext)
+        prefs.edit()
+            .putBoolean(KEY_OTP_DEFAULT_APPS_SEEDED, true)
+            .putString(KEY_OTP_PACKAGE_MODE, PackageMode.INCLUDE.id)
+            .putString(KEY_OTP_PACKAGE_RULES, defaultPackages.joinToString("\n"))
+            .apply()
     }
 
     fun getAppListAccessGranted(): Boolean {
@@ -1312,6 +1339,72 @@ class ConverterPrefs(context: Context) {
             "otp_remove_original_message_enabled"
         private const val KEY_OTP_PACKAGE_RULES = "otp_package_rules"
         private const val KEY_OTP_PACKAGE_MODE = "otp_package_mode"
+        private const val KEY_OTP_DEFAULT_APPS_SEEDED = "otp_default_apps_seeded"
+
+        private val DEFAULT_OTP_MESSAGING_AND_MAIL_PACKAGES = listOf(
+            // SMS & Messaging
+            "com.google.android.apps.messaging",
+            "com.samsung.android.messaging",
+            "com.android.mms",
+            "com.whatsapp",
+            "com.whatsapp.w4b",
+            "org.telegram.messenger",
+            "org.telegram.messenger.web",
+            "org.thunderdog.challegram",
+            "org.thoughtcrime.securesms",
+            "com.viber.voip",
+            "com.facebook.orca",
+            "com.discord",
+            "com.slack",
+            "com.microsoft.teams",
+            "jp.naver.line.android",
+            "com.kakao.talk",
+            // Mail
+            "com.google.android.gm",
+            "com.samsung.android.email.provider",
+            "com.microsoft.office.outlook",
+            "com.readdle.spark",
+            "ch.protonmail.android",
+            "net.thunderbird.android",
+            "com.fsck.k9",
+            "eu.faircode.email",
+            "me.bluemail.mail",
+            "com.yahoo.mobile.client.android.mail",
+            "com.fastmail.app",
+            "it.italiaonline.mail",
+            "it.aruba.pec.mobile"
+        )
+
+        fun resolveDefaultOtpPackages(context: Context): List<String> {
+            val pm = context.packageManager
+            val found = linkedSetOf<String>()
+
+            fun addHandlers(intent: Intent) {
+                runCatching {
+                    pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+                }.getOrNull().orEmpty().forEach { info ->
+                    val pkg = info.activityInfo?.packageName?.trim()?.lowercase(Locale.ROOT)
+                    if (!pkg.isNullOrEmpty() && pkg != context.packageName.lowercase(Locale.ROOT)) {
+                        found.add(pkg)
+                    }
+                }
+            }
+
+            addHandlers(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")))
+            addHandlers(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")))
+
+            for (pkg in DEFAULT_OTP_MESSAGING_AND_MAIL_PACKAGES) {
+                val installed = runCatching {
+                    pm.getApplicationInfo(pkg, 0)
+                    true
+                }.getOrDefault(false)
+                if (installed) {
+                    found.add(pkg.lowercase(Locale.ROOT))
+                }
+            }
+
+            return found.sorted()
+        }
         private const val KEY_APP_LIST_ACCESS_GRANTED = "app_list_access_granted"
         private const val KEY_BACKGROUND_WARNING_DISMISSED = "background_warning_dismissed"
         private const val KEY_SAMSUNG_WARNING_DISMISSED = "samsung_warning_dismissed"

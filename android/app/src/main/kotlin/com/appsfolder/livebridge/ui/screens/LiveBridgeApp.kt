@@ -59,8 +59,6 @@ object Routes {
     const val SETTINGS_TEXT_FILTERS = "settings/text_filters"
     const val SETTINGS_SOURCE_CHANNELS = "settings/source_channels"
     const val SETTINGS_BACKUP = "settings/backup"
-    const val SETTINGS_SUPPORT = "settings/support"
-    const val SETTINGS_REPORT_BUG = "settings/report_bug"
 }
 
 @Composable
@@ -187,12 +185,6 @@ fun LiveBridgeApp(
             }
             composable(Routes.SETTINGS_BACKUP) {
                 SettingsBackupRestoreScreen(state, viewModel, onBack = { navController.popBackStack() })
-            }
-            composable(Routes.SETTINGS_SUPPORT) {
-                SettingsSupportScreen(state, onBack = { navController.popBackStack() }, onOpenUrl = openUrl)
-            }
-            composable(Routes.SETTINGS_REPORT_BUG) {
-                SettingsReportBugScreen(state, viewModel, onBack = { navController.popBackStack() }, onOpenUrl = openUrl)
             }
         }
 

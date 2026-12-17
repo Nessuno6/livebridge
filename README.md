@@ -115,12 +115,6 @@ For reliable operation:
 
 ---
 
-## Discussion
-
-- LiveBridge community & dev topics: https://t.me/livebridge_dev
-
----
-
 ## License
 
 LiveBridge is licensed under **GPL-3.0-or-later**. See [LICENSE](LICENSE).

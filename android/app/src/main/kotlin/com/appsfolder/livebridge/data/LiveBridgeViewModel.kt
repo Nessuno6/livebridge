@@ -60,7 +60,7 @@ data class LiveBridgeUiState(
     val otpEnabled: Boolean = true,
     val otpAutoCopyEnabled: Boolean = false,
     val otpRemoveOriginalEnabled: Boolean = true,
-    val otpMode: ConversionPackageMode = ConversionPackageMode.ALL,
+    val otpMode: ConversionPackageMode = ConversionPackageMode.INCLUDE,
     val otpPackages: Set<String> = emptySet(),
     // Rules: Smart
     val smartTaxiEnabled: Boolean = true,
