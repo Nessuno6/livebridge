@@ -1,5 +1,6 @@
 package com.appsfolder.livebridge.ui.oneui
 
+import android.graphics.Typeface
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,11 +13,15 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
 
 /** Samsung One UI 9 gray scale [DECODED basic_token_gray_*]. */
 object OneUiGray {
@@ -82,7 +87,7 @@ val OneUiLightColors = OneUiColors(
     searchPill = OneUiGray.G01,
     toast = Color(0xF23A3A3D),
     onToast = OneUiGray.G01,
-    accent = Color(0xFF3E91FF),
+    accent = Color(0xFF387AFF),
     positive = Color(0xFF25B871),
     negative = Color(0xFFE8453C),
     warning = Color(0xFFF59E1B),
@@ -108,7 +113,7 @@ val OneUiDarkColors = OneUiColors(
     searchPill = Color(0xFF313131),
     toast = Color(0xF24D4D52),
     onToast = OneUiGray.G01,
-    accent = Color(0xFF5FA4FF),
+    accent = Color(0xFF528BFF),
     positive = Color(0xFF197E70),
     negative = Color(0xFFFF6B61),
     warning = Color(0xFFFFB547),
@@ -179,17 +184,37 @@ data class OneUiType(
     val displayBold: TextStyle,
 )
 
+@OptIn(ExperimentalTextApi::class)
+private val SamsungOneUiSansFontFamily: FontFamily by lazy {
+    val vfFile = File("/system/fonts/OneUISans-VF.ttf")
+    if (vfFile.exists() && vfFile.canRead()) {
+        runCatching {
+            FontFamily(
+                Font(vfFile, FontWeight.Light, variationSettings = FontVariation.Settings(FontVariation.weight(300))),
+                Font(vfFile, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+                Font(vfFile, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+                Font(vfFile, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+                Font(vfFile, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+            )
+        }.getOrElse {
+            runCatching { FontFamily(Typeface.create("sec", Typeface.NORMAL)) }.getOrDefault(FontFamily.Default)
+        }
+    } else {
+        runCatching { FontFamily(Typeface.create("sec", Typeface.NORMAL)) }.getOrDefault(FontFamily.Default)
+    }
+}
+
 private fun ts(size: Int, weight: FontWeight, line: Int) =
-    TextStyle(fontFamily = FontFamily.Default, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp)
+    TextStyle(fontFamily = SamsungOneUiSansFontFamily, fontSize = size.sp, fontWeight = weight, lineHeight = line.sp)
 
 val OneUiTypography = OneUiType(
     hero = ts(32, FontWeight.Bold, 38),
     heroSubtitle = ts(14, FontWeight.Normal, 20),
     toolbarTitle = ts(20, FontWeight.Bold, 26),
-    subpageTitle = ts(19, FontWeight.SemiBold, 24),
+    subpageTitle = ts(20, FontWeight.Bold, 26),
     sectionHeader = ts(18, FontWeight.Bold, 24),
-    sectionLabel = ts(13, FontWeight.Medium, 18),
-    listPrimary = ts(17, FontWeight.Normal, 22),
+    sectionLabel = ts(13, FontWeight.SemiBold, 18),
+    listPrimary = ts(17, FontWeight.Normal, 23),
     listSecondary = ts(13, FontWeight.Normal, 18),
     body = ts(15, FontWeight.Normal, 22),
     button = ts(15, FontWeight.SemiBold, 20),

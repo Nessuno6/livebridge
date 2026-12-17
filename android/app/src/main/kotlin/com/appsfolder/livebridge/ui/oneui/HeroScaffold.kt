@@ -230,7 +230,7 @@ fun OneUiDetailScaffold(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val showGoTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 6 } }
-    val headerTopPadding = statusTop + OneUiDimens.TopPillTopOffset + OneUiDimens.TopPillHeight + 12.dp
+    val headerTopPadding = statusTop + OneUiDimens.ToolbarHeight + 8.dp
     val bottomClear = (if (floatingBottom != null) floatingBottomReservedHeight.coerceAtLeast(68.dp) else 24.dp) + navBottom
 
     val containerModifier = if (avoidKeyboard) {
@@ -267,19 +267,6 @@ fun OneUiDetailScaffold(
             ),
             verticalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            if (!compactHeight) {
-                item(key = "oneui-detail-title") {
-                    Text(
-                        text = title,
-                        style = OneUi.type.hero.copy(fontSize = OneUi.type.hero.fontSize * 0.88f),
-                        color = c.onSurface,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 14.dp, end = 14.dp, bottom = 18.dp)
-                            .graphicsLayer { alpha = (1f - collapse * 1.4f).coerceIn(0f, 1f) }
-                    )
-                }
-            }
             content()
         }
 
@@ -297,20 +284,24 @@ fun OneUiDetailScaffold(
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(
-                    top = OneUiDimens.TopPillTopOffset,
-                    start = OneUiDimens.TopPillStartMargin,
-                    end = OneUiDimens.TopPillEndMargin
-                ),
+                .height(OneUiDimens.ToolbarHeight)
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OneUiTopBackPill(
-                backIcon = painterResource(R.drawable.oui_custom_back),
-                contentDescription = "Back",
-                hazeState = hazeState,
-                onBack = onBack
-            )
-            Spacer(Modifier.size(12.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .recoilClickable(RecoilKind.Button, CircleShape, hapticOnTap = true, onClick = onBack),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.oui_custom_back),
+                    contentDescription = "Back",
+                    tint = c.onSurface,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(Modifier.size(4.dp))
             Text(
                 text = title,
                 style = OneUi.type.subpageTitle,
@@ -319,7 +310,6 @@ fun OneUiDetailScaffold(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .graphicsLayer { alpha = compactTitleAlpha }
             )
             if (actions.isNotEmpty()) {
                 Spacer(Modifier.size(8.dp))

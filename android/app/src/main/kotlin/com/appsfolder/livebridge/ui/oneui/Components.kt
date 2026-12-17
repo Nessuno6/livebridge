@@ -84,7 +84,7 @@ fun OneUiSectionLabel(text: String, modifier: Modifier = Modifier) {
         text = text,
         style = OneUi.type.sectionLabel,
         color = OneUi.colors.onSurfaceVariant,
-        modifier = modifier.padding(start = 14.dp, top = 16.dp, bottom = 8.dp)
+        modifier = modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp)
     )
 }
 
@@ -106,7 +106,7 @@ fun OneUiListRow(
     val c = OneUi.colors
     val alpha = if (enabled) 1f else 0.4f
     val hasLeading = leadingSlot != null || leadingIcon != null
-    val dividerStart = if (hasLeading) 60.dp else 16.dp
+    val dividerStart = if (hasLeading) 64.dp else 20.dp
 
     Column(modifier.fillMaxWidth()) {
         Row(
@@ -126,7 +126,7 @@ fun OneUiListRow(
                         Modifier
                     }
                 )
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leadingSlot != null) {
@@ -170,6 +170,7 @@ fun OneUiListRow(
                     color = c.onSurface.copy(alpha = alpha)
                 )
                 if (value != null) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         value,
                         style = OneUi.type.listSecondary,
@@ -177,6 +178,7 @@ fun OneUiListRow(
                     )
                 }
                 if (summary != null) {
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         summary,
                         style = OneUi.type.listSecondary,
@@ -191,7 +193,7 @@ fun OneUiListRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                Modifier.padding(start = dividerStart, end = 16.dp),
+                Modifier.padding(start = dividerStart, end = 20.dp),
                 thickness = 0.5.dp,
                 color = c.divider
             )
@@ -209,33 +211,23 @@ fun OneUiSwitch(
     val c = OneUi.colors
     val view = LocalView.current
     val hapticsEnabled = LocalOneUiHapticsEnabled.current
+    val offTrackColor = if (c.isDark) OneUiGray.G70 else OneUiGray.G40
     val trackColor by animateColorAsState(
-        targetValue = if (checked) c.accent else Color.Transparent,
+        targetValue = if (checked) c.accent else offTrackColor,
         animationSpec = tween(OneUiDuration.Switch, easing = OneUiEasing.Default),
         label = "switchTrack"
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (checked) c.accent else c.onSurfaceTertiary,
-        animationSpec = tween(OneUiDuration.Switch, easing = OneUiEasing.Default),
-        label = "switchBorder"
-    )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 18.dp else 2.dp,
+        targetValue = if (checked) 22.dp else 2.dp,
         animationSpec = tween(OneUiDuration.Switch, easing = OneUiEasing.Default),
         label = "switchThumb"
-    )
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked) OneUiGray.G01 else c.onSurfaceTertiary,
-        animationSpec = tween(OneUiDuration.Switch, easing = OneUiEasing.Default),
-        label = "switchThumbColor"
     )
 
     Box(
         modifier
-            .size(width = 42.dp, height = 24.dp)
+            .size(width = 44.dp, height = 24.dp)
             .clip(CircleShape)
-            .background(trackColor.copy(alpha = if (enabled) trackColor.alpha else 0.4f))
-            .border(1.5.dp, borderColor.copy(alpha = if (enabled) 1f else 0.4f), CircleShape)
+            .background(trackColor.copy(alpha = if (enabled) 1f else 0.4f))
             .recoilClickable(
                 kind = RecoilKind.Button,
                 shape = CircleShape,
@@ -252,13 +244,9 @@ fun OneUiSwitch(
         Box(
             Modifier
                 .offset(x = thumbOffset)
-                .size(18.dp)
+                .size(20.dp)
                 .clip(CircleShape)
-                .background(if (checked) thumbColor else Color.Transparent)
-                .then(
-                    if (!checked) Modifier.border(2.dp, thumbColor.copy(alpha = if (enabled) 1f else 0.4f), CircleShape)
-                    else Modifier
-                )
+                .background(OneUiGray.G01.copy(alpha = if (enabled) 1f else 0.85f))
         )
     }
 }
