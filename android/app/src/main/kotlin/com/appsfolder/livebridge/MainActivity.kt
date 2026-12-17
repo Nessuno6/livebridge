@@ -3,6 +3,7 @@ package com.appsfolder.livebridge
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        applyPreferredHighRefreshRate()
         syncRecentsVisibility(ConverterPrefs(applicationContext).getHideFromRecentsEnabled())
 
         setContent {
@@ -61,8 +63,31 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyPreferredHighRefreshRate()
         syncRecentsVisibility(ConverterPrefs(applicationContext).getHideFromRecentsEnabled())
         viewModel.onResume()
+    }
+
+    private fun applyPreferredHighRefreshRate() {
+        val currentDisplay = display ?: return
+        val currentMode = currentDisplay.mode ?: return
+        val bestMode = currentDisplay.supportedModes
+            .filter {
+                it.physicalWidth == currentMode.physicalWidth &&
+                    it.physicalHeight == currentMode.physicalHeight
+            }
+            .maxByOrNull { it.refreshRate }
+            ?: return
+
+        val attrs: WindowManager.LayoutParams = window.attributes
+        if (attrs.preferredDisplayModeId != bestMode.modeId ||
+            attrs.preferredRefreshRate != bestMode.refreshRate
+        ) {
+            attrs.preferredDisplayModeId = bestMode.modeId
+            attrs.preferredRefreshRate = bestMode.refreshRate
+            window.attributes = attrs
+        }
+        window.frameRateBoostOnTouchEnabled = true
     }
 
     private fun syncRecentsVisibility(hidden: Boolean) {
