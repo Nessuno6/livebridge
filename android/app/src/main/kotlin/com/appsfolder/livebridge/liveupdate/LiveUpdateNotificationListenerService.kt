@@ -297,15 +297,11 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        val persistent = sbn.notification.flags and
-            (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0 ||
-            sbn.notification.category == Notification.CATEGORY_SERVICE ||
-            sbn.packageName == "com.android.bluetooth"
         // Limit identical reposts, not a burst of different messages in the same app/channel.
         val title = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val contentRevision = (title + "\n" + extractLogText(sbn.notification)).hashCode()
         val removalKey = "${sbn.packageName}|${sbn.notification.channelId}|${sbn.id}|$contentRevision"
-        if (!originalRemovalPolicy.mayRemove(removalKey, SystemClock.elapsedRealtime(), persistent)) return
+        if (!originalRemovalPolicy.mayRemove(removalKey, SystemClock.elapsedRealtime(), persistent = false)) return
         rememberSelfDismissedSourceKey(sbn.key)
         sourceLifecycle.retainMirrorAfterRemoval(sbn.key)
         try {

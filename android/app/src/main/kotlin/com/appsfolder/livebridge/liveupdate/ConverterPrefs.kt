@@ -592,7 +592,7 @@ class ConverterPrefs(context: Context) {
     }
 
     fun getSmartExternalDevicesIgnoreDebugging(): Boolean {
-        return prefs.getBoolean(KEY_SMART_EXTERNAL_DEVICES_IGNORE_DEBUGGING, true)
+        return prefs.getBoolean(KEY_SMART_EXTERNAL_DEVICES_IGNORE_DEBUGGING, false)
     }
 
     fun setSmartExternalDevicesIgnoreDebugging(value: Boolean) {
