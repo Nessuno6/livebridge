@@ -806,6 +806,7 @@ class LiveBridgeRepository(private val appContext: Context) {
                     put("smart_vpn_enabled", prefs.getSmartVpnEnabled())
                     put("otp_detection_enabled", prefs.getOtpDetectionEnabled())
                     put("otp_auto_copy_enabled", prefs.getOtpAutoCopyEnabled())
+                    put("otp_auto_clear_seconds", prefs.getOtpAutoClearSeconds())
                     put("aosp_cutting_enabled", prefs.getAospCuttingEnabled())
                     put("aosp_cutting_length", prefs.getAospCuttingLength())
                     put("animated_island_enabled", prefs.getAnimatedIslandEnabled())

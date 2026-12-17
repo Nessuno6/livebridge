@@ -1926,6 +1926,12 @@ object LiveUpdateNotifier {
         if (isProgressComplete) {
             builder.setTimeoutAfter(3_000L)
             NotificationProcessing.sourceLifecycle.cancelRetention(sbn.key)
+        } else if (otpOverride != null) {
+            val otpAutoClearSeconds = runtimePrefs.getOtpAutoClearSeconds()
+            if (otpAutoClearSeconds > 0) {
+                builder.setTimeoutAfter(otpAutoClearSeconds * 1_000L)
+                NotificationProcessing.sourceLifecycle.cancelRetention(sbn.key)
+            }
         } else if (hasProgress || mirrorChannel == MirrorNotificationChannel.PROGRESS_NOTIFICATIONS || isTransientConnecting) {
             builder.setTimeoutAfter(25_000L)
         }

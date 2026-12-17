@@ -551,6 +551,39 @@ fun RulesOtpCodesScreen(
                 )
             }
         }
+        item(key = "otp-auto-clear") {
+            val c = OneUi.colors
+            var clearSecFloat by remember(state.otpAutoClearSeconds) {
+                mutableFloatStateOf(state.otpAutoClearSeconds.toFloat())
+            }
+            val snappedSec = ((clearSecFloat / 5f).toInt() * 5).coerceIn(0, 60)
+            Spacer(Modifier.height(12.dp))
+            OneUiCardGroup(Modifier.alpha(if (state.otpEnabled) 1f else 0.4f)) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s.otpAutoClearTitle, style = OneUi.type.listPrimary, color = c.onSurface)
+                            Spacer(Modifier.height(2.dp))
+                            Text(s.otpAutoClearDescription, style = OneUi.type.listSecondary, color = c.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = if (snappedSec <= 0) s.otpAutoClearOff else "${snappedSec}s",
+                            style = OneUi.type.button,
+                            color = c.accent
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OneUiSlider(
+                        value = clearSecFloat,
+                        valueRange = 0f..60f,
+                        enabled = state.otpEnabled,
+                        onValueChange = { clearSecFloat = it },
+                        onValueChangeFinished = { viewModel.setOtpAutoClearSeconds(snappedSec) }
+                    )
+                }
+            }
+        }
         conversionModeSection(state.otpMode, s, enabled = state.otpEnabled, onSelect = viewModel::setOtpMode)
         installedAppsToggleSection(
             state = state,

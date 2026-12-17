@@ -646,6 +646,17 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_OTP_AUTO_COPY_ENABLED, value).apply()
     }
 
+    fun getOtpAutoClearSeconds(): Int {
+        return prefs.getInt(KEY_OTP_AUTO_CLEAR_SECONDS, DEFAULT_OTP_AUTO_CLEAR_SECONDS)
+            .coerceIn(0, MAX_OTP_AUTO_CLEAR_SECONDS)
+    }
+
+    fun setOtpAutoClearSeconds(seconds: Int) {
+        prefs.edit()
+            .putInt(KEY_OTP_AUTO_CLEAR_SECONDS, seconds.coerceIn(0, MAX_OTP_AUTO_CLEAR_SECONDS))
+            .apply()
+    }
+
     fun getOtpPackageRulesRaw(): String {
         ensureDefaultOtpSelectionInitialized()
         return prefs.getString(KEY_OTP_PACKAGE_RULES, "") ?: ""
@@ -958,6 +969,7 @@ class ConverterPrefs(context: Context) {
             .put("notification_dedup_mode", getNotificationDedupMode())
             .put("otp_detection_enabled", getOtpDetectionEnabled())
             .put("otp_auto_copy_enabled", getOtpAutoCopyEnabled())
+            .put("otp_auto_clear_seconds", getOtpAutoClearSeconds())
             .put(
                 "otp_remove_original_message_enabled",
                 getOtpRemoveOriginalMessageEnabled()
@@ -1070,6 +1082,7 @@ class ConverterPrefs(context: Context) {
         string(settings, "notification_dedup_mode")?.let(::setNotificationDedupMode)
         bool(settings, "otp_detection_enabled")?.let(::setOtpDetectionEnabled)
         bool(settings, "otp_auto_copy_enabled")?.let(::setOtpAutoCopyEnabled)
+        int(settings, "otp_auto_clear_seconds")?.let(::setOtpAutoClearSeconds)
         bool(settings, "otp_remove_original_message_enabled")
             ?.let(::setOtpRemoveOriginalMessageEnabled)
 
@@ -1335,6 +1348,9 @@ class ConverterPrefs(context: Context) {
             "smart_remove_original_message_enabled"
         private const val KEY_OTP_DETECTION_ENABLED = "otp_detection_enabled"
         private const val KEY_OTP_AUTO_COPY_ENABLED = "otp_auto_copy_enabled"
+        private const val KEY_OTP_AUTO_CLEAR_SECONDS = "otp_auto_clear_seconds"
+        private const val DEFAULT_OTP_AUTO_CLEAR_SECONDS = 10
+        private const val MAX_OTP_AUTO_CLEAR_SECONDS = 120
         private const val KEY_OTP_REMOVE_ORIGINAL_MESSAGE_ENABLED =
             "otp_remove_original_message_enabled"
         private const val KEY_OTP_PACKAGE_RULES = "otp_package_rules"

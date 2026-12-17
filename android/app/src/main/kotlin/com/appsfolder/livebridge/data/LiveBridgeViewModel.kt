@@ -59,6 +59,7 @@ data class LiveBridgeUiState(
     // Rules: OTP
     val otpEnabled: Boolean = true,
     val otpAutoCopyEnabled: Boolean = false,
+    val otpAutoClearSeconds: Int = 10,
     val otpRemoveOriginalEnabled: Boolean = true,
     val otpMode: ConversionPackageMode = ConversionPackageMode.INCLUDE,
     val otpPackages: Set<String> = emptySet(),
@@ -190,6 +191,7 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 progressPackages = parsePackageRulesSet(prefs.getPackageRulesRaw()),
                 otpEnabled = prefs.getOtpDetectionEnabled(),
                 otpAutoCopyEnabled = prefs.getOtpAutoCopyEnabled(),
+                otpAutoClearSeconds = prefs.getOtpAutoClearSeconds(),
                 otpRemoveOriginalEnabled = prefs.getOtpRemoveOriginalMessageEnabled(),
                 otpMode = ConversionPackageMode.from(prefs.getOtpPackageMode()),
                 otpPackages = parsePackageRulesSet(prefs.getOtpPackageRulesRaw()),
@@ -348,6 +350,12 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
     fun setOtpAutoCopyEnabled(v: Boolean) {
         repo.prefs.setOtpAutoCopyEnabled(v)
         _uiState.update { it.copy(otpAutoCopyEnabled = v) }
+    }
+
+    fun setOtpAutoClearSeconds(seconds: Int) {
+        val clamped = seconds.coerceIn(0, 60)
+        repo.prefs.setOtpAutoClearSeconds(clamped)
+        _uiState.update { it.copy(otpAutoClearSeconds = clamped) }
     }
 
     fun setOtpRemoveOriginalEnabled(v: Boolean) {
