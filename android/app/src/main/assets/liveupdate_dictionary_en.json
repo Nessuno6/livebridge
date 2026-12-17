@@ -289,7 +289,7 @@
   "text_progress_percent_pattern": "(?<!\\d)(\\d{1,3})\\s*%",
   "text_progress_context_window": 80,
   "text_progress_include_context_pattern": "(remaining|progress|completed|completing|downloading|uploading|updating|installing|sync(?:ing)?|processing|processed|render(?:ing)?|encoding|decoding)",
-  "text_progress_exclude_context_pattern": "(discount|promo|coupon|sale|cashback|off\\b|bonus|save|deal|special\\s+offer|limited\\s+time|minimum\\s+order|order\\s+from|\\d{2,7}\\s*(?:usd|eur|\\$|€|kzt)|humidity|weather|temperature|pressure|precip|commission|fee\\b|tax\\b|apr\\b)",
+  "text_progress_exclude_context_pattern": "(discount|promo|coupon|sale|cashback|off\\b|bonus|save|deal|special\\s+offer|limited\\s+time|minimum\\s+order|order\\s+from|\\d{2,7}\\s*(?:usd|eur|\\$|€|kzt)|humidity|weather|temperature|pressure|precip|commission|fee\\b|tax\\b|apr\\b|battery|charging|charged|charge\\s+level|buds|earbuds|airpods|headphone|headset|watch|wearable|s\\s*pen|bluetooth)",
   "weather_package_hints": [
     "weather",
     "sec.android.daemonapp",

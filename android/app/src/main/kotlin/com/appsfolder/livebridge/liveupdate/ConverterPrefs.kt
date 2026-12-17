@@ -214,6 +214,25 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putString(KEY_APP_LANGUAGE_TAG, normalized).apply()
     }
 
+    fun getAppThemeMode(): String {
+        val raw = prefs.getString(KEY_APP_THEME_MODE, "system")?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        return if (raw in setOf("system", "light", "dark")) raw else "system"
+    }
+
+    fun setAppThemeMode(value: String?) {
+        val raw = value?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val normalized = if (raw in setOf("system", "light", "dark")) raw else "system"
+        prefs.edit().putString(KEY_APP_THEME_MODE, normalized).apply()
+    }
+
+    fun getHapticsEnabled(): Boolean {
+        return prefs.getBoolean(KEY_HAPTICS_ENABLED, true)
+    }
+
+    fun setHapticsEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_HAPTICS_ENABLED, value).apply()
+    }
+
     fun getConversionLogMaxBytes(): Int {
         return prefs.getInt(
             KEY_CONVERSION_LOG_MAX_BYTES,
@@ -887,6 +906,8 @@ class ConverterPrefs(context: Context) {
             .put("conversion_log_max_bytes", getConversionLogMaxBytes())
             .put("bug_report_auto_copy_enabled", getBugReportAutoCopyEnabled())
             .put("app_language", getAppLanguageTag())
+            .put("app_theme_mode", getAppThemeMode())
+            .put("haptics_enabled", getHapticsEnabled())
             .put("network_speed_enabled", getNetworkSpeedEnabled())
             .put("wear_os_live_updates_enabled", getWearOsLiveUpdatesEnabled())
             .put("network_speed_hide_when_locked", getNetworkSpeedHideWhenLocked())
@@ -1000,6 +1021,8 @@ class ConverterPrefs(context: Context) {
         bool(settings, "bug_report_auto_copy_enabled")?.let(::setBugReportAutoCopyEnabled)
         string(settings, "app_language")?.let(::setAppLanguageTag)
         string(settings, "app_language_tag")?.let(::setAppLanguageTag)
+        string(settings, "app_theme_mode")?.let(::setAppThemeMode)
+        bool(settings, "haptics_enabled")?.let(::setHapticsEnabled)
         bool(settings, "network_speed_enabled")?.let(::setNetworkSpeedEnabled)
         bool(settings, "wear_os_live_updates_enabled")?.let(::setWearOsLiveUpdatesEnabled)
         bool(settings, "network_speed_hide_when_locked")?.let(::setNetworkSpeedHideWhenLocked)
@@ -1245,6 +1268,8 @@ class ConverterPrefs(context: Context) {
         private const val KEY_CONVERSION_LOG_ENABLED = "conversion_log_enabled"
         private const val KEY_BUG_REPORT_AUTO_COPY_ENABLED = "bug_report_auto_copy_enabled"
         private const val KEY_APP_LANGUAGE_TAG = "app_language_tag"
+        private const val KEY_APP_THEME_MODE = "app_theme_mode"
+        private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
         private const val KEY_CONVERSION_LOG_MAX_BYTES = "conversion_log_max_bytes"
         private const val KEY_SYNC_DND_ENABLED = "sync_dnd_enabled"
         private const val KEY_UPDATE_CHECKS_ENABLED = "update_checks_enabled"

@@ -522,6 +522,9 @@ object LiveUpdateNotifier {
             val textProgressMatch = if (!isMediaPlaybackNotification &&
                 !hasNativeProgress &&
                 otpMatch == null &&
+                (smartMatch == null ||
+                    smartRuleIdFromAggregateKey(smartMatch.aggregateKey) != "external_device" ||
+                    TransferProgressPolicy.isActiveTransferOrUpdateContext(sourceText)) &&
                 prefs.getTextProgressEnabled()
             ) {
                 detectTextProgress(
@@ -740,7 +743,7 @@ object LiveUpdateNotifier {
                         otpOverride = null,
                         smartShortTextOverride = textProgressMatch.shortText
                     )
-                    mirroredResult()
+                    mirroredResult(dedupKind = MirrorDedupKind.PROGRESS)
                 }
 
                 smartMatch != null -> {
@@ -926,7 +929,7 @@ object LiveUpdateNotifier {
                         otpOverride = null,
                         smartShortTextOverride = null
                     )
-                    mirroredResult()
+                    mirroredResult(dedupKind = MirrorDedupKind.PROGRESS)
                 }
 
                 else -> {
@@ -1994,6 +1997,12 @@ object LiveUpdateNotifier {
             )
         }
 
+        val transferDirection = if (hasProgress && !preferMediaControls) {
+            TransferProgressPolicy.detectTransferDirection(title, "$title $text")
+        } else {
+            TransferProgressPolicy.TransferDirection.NONE
+        }
+
         if (hasProgress) {
             if (indeterminate || progressMax <= 0) {
                 builder.setProgress(0, 0, true)
@@ -2002,6 +2011,17 @@ object LiveUpdateNotifier {
                         .setProgressIndeterminate(true)
                         .setStyledByProgress(true)
                 )
+                if (!preferMediaControls && smartShortTextOverride == null) {
+                    TransferProgressPolicy.formatIndeterminateShortText(transferDirection)?.let { dirText ->
+                        builder.setShortCriticalText(
+                            limitIslandText(
+                                dirText,
+                                aospCuttingEnabled,
+                                aospCuttingLength
+                            )
+                        )
+                    }
+                }
             } else {
                 val safeMax = progressMax.coerceAtLeast(1)
                 val safeProgress = progressValue.coerceIn(0, safeMax)
@@ -2019,7 +2039,10 @@ object LiveUpdateNotifier {
                         ?: displayText.takeIfMeaningfulMediaPlaybackText()
                         ?: appName
                 } else {
-                    smartShortTextOverride ?: "$percent%"
+                    smartShortTextOverride ?: TransferProgressPolicy.formatProgressShortText(
+                        percent = percent,
+                        direction = transferDirection
+                    )
                 }
                 builder.setShortCriticalText(
                     limitIslandText(
@@ -2080,7 +2103,11 @@ object LiveUpdateNotifier {
                     formatMillisecondsAsClock(System.currentTimeMillis() - callChronometerStart)
                 mediaTicker != null -> mediaTicker
                 !smartShortTextOverride.isNullOrBlank() -> smartShortTextOverride
-                determinateProgressPercent != null -> "$determinateProgressPercent%"
+                determinateProgressPercent != null ->
+                    TransferProgressPolicy.formatProgressShortText(
+                        percent = determinateProgressPercent,
+                        direction = transferDirection
+                    )
                 else -> displayTitle
             }
             HyperBridgeAdapter.apply(
@@ -2345,10 +2372,7 @@ object LiveUpdateNotifier {
     }
 
     private fun isNotificationDedupEligibleSmartRule(ruleId: String): Boolean {
-        return ruleId != "navigation" &&
-                ruleId != "weather" &&
-                ruleId != "external_device" &&
-                ruleId != "vpn"
+        return ruleId.isNotBlank()
     }
 
     private fun isExternalDeviceDebuggingNotification(text: String): Boolean {
@@ -2447,6 +2471,16 @@ object LiveUpdateNotifier {
             if (percentValue !in 0..100) {
                 continue
             }
+            if (TransferProgressPolicy.isBatteryOrAccessoryPercentageContext(
+                    packageName = packageName,
+                    textLower = combinedLower,
+                    percentStart = match.range.first,
+                    percentEnd = match.range.last + 1,
+                    windowSize = parserDictionary.textProgressContextWindow
+                )
+            ) {
+                continue
+            }
             if (!hasTextProgressContextHint(
                     textLower = combinedLower,
                     start = match.range.first,
@@ -2465,9 +2499,21 @@ object LiveUpdateNotifier {
             ) {
                 continue
             }
+            val title = extractTitle(
+                notification = source,
+                fallbackName = packageName,
+                allowRemoteViewFallback = true
+            )
+            val direction = TransferProgressPolicy.detectTransferDirection(
+                title = title,
+                text = combinedText
+            )
             return TextProgressMatch(
                 percent = percentValue,
-                shortText = "$percentValue%"
+                shortText = TransferProgressPolicy.formatProgressShortText(
+                    percent = percentValue,
+                    direction = direction
+                )
             )
         }
         return null
@@ -4281,16 +4327,28 @@ object LiveUpdateNotifier {
         sourcePackageName: String,
         notification: Notification
     ): Boolean {
-        if (sourcePackageName.lowercase(Locale.ROOT) != TWO_GIS_PACKAGE) {
-            return false
-        }
         val extras = notification.extras
         val progressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
         val progressValue = extras.getInt(Notification.EXTRA_PROGRESS, 0)
         val indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
-        return !indeterminate &&
-                progressMax == 100 &&
-                progressValue in 0..100
+        if (sourcePackageName.lowercase(Locale.ROOT) == TWO_GIS_PACKAGE &&
+            !indeterminate &&
+            progressMax == 100 &&
+            progressValue in 0..100
+        ) {
+            return true
+        }
+        if (!indeterminate && progressMax == 100 && progressValue in 0..100) {
+            val combinedText = collectNotificationText(
+                notification = notification,
+                fallbackTitle = sourcePackageName,
+                includeRemoteViewTexts = true
+            )
+            if (TransferProgressPolicy.isBatteryStatusNotification(sourcePackageName, combinedText)) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun extractTitle(
@@ -5016,7 +5074,8 @@ object LiveUpdateNotifier {
     enum class MirrorDedupKind {
         NONE,
         OTP,
-        STATUS
+        STATUS,
+        PROGRESS
     }
 
     private enum class MirrorNotificationChannel(val id: String) {

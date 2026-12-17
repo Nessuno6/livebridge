@@ -1,0 +1,344 @@
+package com.appsfolder.livebridge.data
+
+import java.util.Locale
+
+class AppStrings(private val lang: String) {
+    private val isRu = lang == "ru"
+    private val isEs = lang == "es"
+    private val isDe = lang == "de"
+    private val isTr = lang == "tr"
+    private val isPtBr = lang == "pt-br"
+    private val isKo = lang == "ko"
+    private val isZh = lang.startsWith("zh")
+
+    private fun t(
+        en: String,
+        ru: String = en,
+        es: String = en,
+        de: String = en,
+        tr: String = en,
+        ptBr: String = en,
+        ko: String = en,
+        zh: String = en
+    ): String = when {
+        isRu -> ru
+        isEs -> es
+        isDe -> de
+        isTr -> tr
+        isPtBr -> ptBr
+        isKo -> ko
+        isZh -> zh
+        else -> en
+    }
+
+    // Nav
+    val navHome get() = t("Home", "Главная", "Inicio", "Start", "Ana Sayfa", "Início", "홈", "主页")
+    val navRules get() = t("Rules", "Правила", "Reglas", "Regeln", "Kurallar", "Regras", "규칙", "规则")
+    val navSettings get() = t("Settings", "Настройки", "Ajustes", "Einstellungen", "Ayarlar", "Configurações", "설정", "设置")
+
+    // Home
+    val heroTitle get() = "LiveBridge"
+    val statusRunning get() = t("Running", "Работает", "Activo", "Aktiv", "Çalışıyor", "Em execução", "실행 중", "运行中")
+    val statusDisabled get() = t("Disabled", "Отключено", "Desactivado", "Deaktiviert", "Devre dışı", "Desativado", "비활성화됨", "已停用")
+    val statusByPrefix get() = t("by ", "от ", "por ", "von ", "geliştirici ", "por ", "개발: ", "由 ")
+    val discussTitle get() = t("Discuss", "Обсудить", "Comunidad", "Diskussion", "Tartış", "Discutir", "토론", "讨论")
+    val discussSubtitle get() = "Telegram"
+    val accessTitle get() = t("Permissions", "Разрешения", "Permisos", "Berechtigungen", "İzinler", "Permissões", "권한", "权限")
+    val permissionCheckRequired get() = t("Action needed", "Нужна настройка", "Requiere acción", "Aktion nötig", "İşlem gerekli", "Ação necessária", "설정 필요", "需要设置")
+    val permissionsAllSet get() = t("All set", "Всё готово", "Todo listo", "Alles bereit", "Hazır", "Tudo pronto", "준비 완료", "已就绪")
+    val versionTapToUpdate get() = t("Update available", "Есть обновление", "Actualización", "Update verfügbar", "Güncelleme var", "Atualização", "업데이트 있음", "有可用更新")
+    val versionLatestVersion get() = t("Up to date", "Актуальная", "Actualizado", "Aktuell", "Güncel", "Atualizado", "최신 버전", "已是最新")
+    val recentConversions get() = t("Recent conversions", "Недавние конвертации", "Conversiones recientes", "Letzte Umwandlungen", "Son dönüştürmeler", "Conversões recentes", "최근 변환", "最近转换")
+    val noConversionsYet get() = t("No conversions yet", "Пока нет конвертаций", "Aún no hay conversiones", "Noch keine Umwandlungen", "Henüz dönüştürme yok", "Nenhuma conversão ainda", "변환 기록 없음", "暂无转换记录")
+    val conversionLogDisabled get() = t("Conversion log is disabled", "Журнал конвертаций отключён", "El registro está desactivado", "Protokoll ist deaktiviert", "Dönüştürme günlüğü kapalı", "Registro desativado", "변환 기록이 꺼져 있습니다", "转换日志已关闭")
+    val enable get() = t("Enable", "Включить", "Activar", "Aktivieren", "Etkinleştir", "Ativar", "활성화", "启用")
+    val loadMore get() = t("Load more", "Показать ещё", "Cargar más", "Mehr laden", "Daha fazla", "Carregar mais", "더 보기", "加载更多")
+    val payloadCopied get() = t("Copied to clipboard", "Скопировано в буфер обмена", "Copiado al portapapeles", "In Zwischenablage kopiert", "Panoya kopyalandı", "Copiado", "클립보드에 복사됨", "已复制到剪贴板")
+
+    // Conversion Log Sheet
+    fun conversionLogFrom(appLabel: String) = t("From $appLabel", "От $appLabel", "De $appLabel", "Von $appLabel")
+    fun conversionLogAt(time: String) = t("Logged at $time", "Время: $time", "Registrado a las $time", "Protokolliert um $time")
+    val conversionLogEntryTitleLabel get() = t("Title", "Заголовок", "Título", "Titel")
+    val payloadJsonTitle get() = t("Raw payload", "Исходные данные", "Datos sin procesar", "Rohdaten")
+    val copyAction get() = t("Copy", "Копировать", "Copiar", "Kopieren")
+
+    // Rules tab
+    val redesignRulesTitle get() = navRules
+    val dictionaryTitle get() = t("Dictionary", "Словарь", "Diccionario", "Wörterbuch", "Sözlük", "Dicionário", "사전", "词典")
+    val dictionaryManageSubtitle get() = t("Languages, parser rules & custom words", "Языки, правила парсера и свои слова", "Idiomas, reglas y palabras", "Sprachen, Regeln & Wörter", "Diller ve özel kelimeler", "Idiomas e palavras", "언어 및 사용자 단어", "语言与自定义词条")
+    val progressTitle get() = t("Progress", "Прогресс", "Progreso", "Fortschritt", "İlerleme", "Progresso", "진행률", "进度")
+    val otpCodesTitle get() = t("OTP Codes", "Коды OTP", "Códigos OTP", "OTP-Codes", "OTP Kodları", "Códigos OTP", "인증번호 (OTP)", "验证码")
+    val smartConversionTitle get() = t("Smart Conversion", "Умная конвертация", "Conversión inteligente", "Intelligente Umwandlung", "Akıllı Dönüştürme", "Conversão inteligente", "스마트 변환", "智能转换")
+    val networkConnectionsTitle get() = t("Network & Connections", "Сеть и подключения", "Red y conexiones", "Netzwerk & Verbindungen", "Ağ ve Bağlantılar", "Rede e conexões", "네트워크 및 연결", "网络与连接")
+    val miscellaneousTitle get() = t("Miscellaneous", "Прочее", "Varios", "Verschiedenes", "Diğer", "Diversos", "기타", "其他")
+    val appPresentationSettings get() = t("Per-App Behavior", "Поведение приложений", "Por aplicación", "Pro App", "Uygulama Bazlı", "Por aplicativo", "앱별 동작", "应用独立行为")
+    val bypassTitle get() = t("Bypass", "Обход правил", "Omitir reglas", "Regeln umgehen", "Kuralları Atla", "Ignorar regras", "규칙 우회", "跳过规则")
+    val bypassDescription get() = t("Always convert notifications from selected apps", "Всегда конвертировать уведомления выбранных приложений", "Convertir siempre las notificaciones de las apps elegidas", "Benachrichtigungen gewählter Apps immer umwandeln", "Seçili uygulamaları her zaman dönüştür", "Sempre converter notificações dos apps selecionados", "선택한 앱의 알림을 항상 변환", "始终转换所选应用的通知")
+
+    // Progress / OTP / Smart sub-pages
+    val nativeProgressTitle get() = t("Native progress bar", "Системный прогресс", "Barra de progreso nativa", "Nativer Fortschrittsbalken")
+    val nativeProgressDescription get() = t("Convert notifications that include a system progress indicator.", "Конвертировать уведомления со встроенной шкалой прогресса.", "Convierte notificaciones con barra de progreso nativa.", "Wandelt Benachrichtigungen mit System-Fortschritt um.")
+    val textProgressTitle get() = t("Text percentage detection", "Распознавание % в тексте", "Detección de porcentaje en texto", "Text-Prozenterkennung")
+    val textProgressDescription get() = t("Detect upload/download percentages in notification text (excluding battery levels).", "Определять проценты загрузки/выгрузки в тексте (исключая заряд батареи).", "Detecta porcentajes de descarga/subida en texto (excluye batería).", "Erkennt Up-/Download-Prozente im Text (ohne Akkustände).")
+    val conversionModeTitle get() = t("App filtering mode", "Режим выбора приложений", "Modo de filtrado", "App-Filtermodus")
+    val allAppsTitle get() = t("All apps", "Все приложения", "Todas las aplicaciones", "Alle Apps")
+    val allAppsDescription get() = t("Apply to notifications from any app", "Применять ко всем приложениям", "Aplicar a todas las aplicaciones", "Für alle Apps anwenden")
+    val onlySelectedTitle get() = t("Only selected", "Только выбранные", "Solo seleccionadas", "Nur ausgewählte")
+    val onlySelectedDescription get() = t("Apply only to apps toggled on below", "Применять только к отмеченным приложениям", "Aplicar solo a las apps activadas abajo", "Nur auf unten aktivierte Apps anwenden")
+    val excludeSelectedTitle get() = t("Exclude selected", "Исключить выбранные", "Excluir seleccionadas", "Ausgewählte ausschließen")
+    val excludeSelectedDescription get() = t("Apply to all apps except those toggled on below", "Применять ко всем, кроме отмеченных ниже", "Aplicar a todas excepto las activadas abajo", "Auf alle außer den unten aktivierten anwenden")
+    val selectedAppsTitle get() = t("Applications", "Приложения", "Aplicaciones", "Apps")
+    val showSystem get() = t("Show system", "Показать системные", "Mostrar sistema", "System-Apps")
+    val hideSystem get() = t("Hide system", "Скрыть системные", "Ocultar sistema", "System ausblenden")
+    val searchAppsPlaceholder get() = t("Search apps", "Поиск приложений", "Buscar aplicaciones", "Apps suchen")
+    val loadingApps get() = t("Loading apps…", "Загрузка приложений…", "Cargando aplicaciones…", "Apps werden geladen…")
+    val appsLoadFailed get() = t("Could not load installed apps", "Не удалось загрузить список приложений", "No se pudieron cargar las apps", "Apps konnten nicht geladen werden")
+    val searchNoResults get() = t("No matching items", "Ничего не найдено", "Sin resultados", "Keine Treffer")
+
+    // OTP
+    val otpCodesDescription get() = t("Extract one-time verification codes into a live capsule.", "Выделять одноразовые коды подтверждения в живое уведомление.", "Extrae códigos de un solo uso a una cápsula.", "Extrahiert Einmalcodes in eine Live-Kapsel.")
+    val autoCopyCodeTitle get() = t("Auto-copy code", "Автокопирование кода", "Copiar código automáticamente", "Code automatisch kopieren")
+    val autoCopyCodeDescription get() = t("Automatically copy detected OTP codes to clipboard.", "Автоматически копировать найденный код в буфер.", "Copia automáticamente los códigos OTP detectados.", "Kopiert erkannte OTP-Codes automatisch.")
+    val removeOriginalMessageTitle get() = t("Hide original notification", "Скрывать оригинал уведомления", "Ocultar notificación original", "Originalbenachrichtigung ausblenden")
+    val experimentalSuffix get() = t(" (Beta)", " (Бета)", " (Beta)", " (Beta)")
+    val removeOriginalMessageDescription get() = t("Snooze or dismiss the source notification after conversion.", "Скрывать исходное уведомление после конвертации.", "Oculta la notificación original tras convertirla.", "Blendet die Quellbenachrichtigung nach Umwandlung aus.")
+
+    // Smart Conversion
+    val taxiTitle get() = t("Taxi & Rides", "Такси и поездки", "Taxi y viajes", "Taxi & Fahrten")
+    val taxiDescription get() = t("Track driver arrival and active ride progress.", "Отслеживать подачу машины и статус поездки.", "Sigue la llegada del conductor y el viaje.", "Verfolgt Fahrerankunft und aktive Fahrt.")
+    val deliveriesTitle get() = t("Food & Deliveries", "Доставка и заказы", "Entregas y pedidos", "Lieferungen & Bestellungen")
+    val deliveriesDescription get() = t("Track kitchen preparation, courier pickup, and arrival.", "Отслеживать приготовление и доставку заказа.", "Sigue preparación, recogida y entrega.", "Verfolgt Zubereitung, Kurier und Zustellung.")
+
+    // Network & Connections
+    val vpnsTitle get() = t("VPN Traffic", "Трафик VPN", "Tráfico VPN", "VPN-Datenverkehr")
+    val vpnsDescription get() = t("Show live upload/download speeds for active VPN notifications.", "Показывать текущую скорость VPN в живой капсуле.", "Muestra velocidad en vivo de notificaciones VPN.", "Zeigt Live-Geschwindigkeit aktiver VPNs.")
+    val externalDevicesTitle get() = t("External Devices", "Внешние устройства", "Dispositivos externos", "Externe Geräte")
+    val externalDevicesDescription get() = t("Mirror Bluetooth accessories, Buds, Watch, and USB status.", "Отображать статус Bluetooth-устройств, наушников и часов.", "Muestra el estado de accesorios Bluetooth y USB.", "Zeigt Status von Bluetooth-, Audio- und USB-Geräten.")
+    val ignoreDebuggingDevicesTitle get() = t("Ignore ADB / Debugging", "Игнорировать отладку ADB", "Ignorar depuración ADB", "ADB-Debugging ignorieren")
+    val ignoreDebuggingDevicesDescription get() = t("Do not convert USB or Wireless Debugging status notifications.", "Не конвертировать уведомления USB/беспроводной отладки.", "No convertir notificaciones de depuración USB o inalámbrica.", "USB- und Wireless-Debugging-Hinweise ignorieren.")
+    val networkSpeedTitle get() = t("Live Network Speed", "Скорость сети", "Velocidad de red en vivo", "Live-Netzwerkgeschwindigkeit")
+    val networkSpeedDescription get() = t("Show real-time upload/download throughput in a live capsule.", "Показывать скорость интернета в реальном времени.", "Muestra la velocidad de red en tiempo real.", "Zeigt Echtzeit-Netzwerkgeschwindigkeit.")
+    val networkSpeedHideWhenLocked get() = t("Hide speed when locked", "Скрывать скорость при блокировке", "Ocultar velocidad al bloquear", "Geschwindigkeit bei Sperre ausblenden")
+    val networkSpeedHideWhenLockedHelp get() = t("Hide the speed capsule while the screen is off or locked.", "Скрывать капсулу скорости при выключенном или заблокированном экране.", "Oculta la cápsula de velocidad cuando la pantalla está bloqueada.", "Blendet die Geschwindigkeitskapsel bei gesperrtem Bildschirm aus.")
+    val networkSpeedThresholdTitle get() = t("Minimum speed threshold", "Порог отображения", "Umbral mínimo de velocidad", "Mindestgeschwindigkeit")
+    val networkSpeedThresholdDescription get() = t("Hide the speed capsule when total throughput is below this limit.", "Скрывать капсулу, если скорость ниже выбранного порога.", "Oculta la cápsula por debajo de este umbral.", "Blendet Kapsel unterhalb dieses Werts aus.")
+    val networkSpeedThresholdAlways get() = t("Always", "Всегда", "Siempre", "Immer")
+
+    // Miscellaneous
+    val mediaPlaybackTitle get() = t("Media Playback", "Медиаплеер", "Reproducción multimedia", "Medienwiedergabe")
+    val mediaPlaybackDescription get() = t("Convert active media player notifications with playback controls.", "Конвертировать активные уведомления плееров с кнопками управления.", "Convierte notificaciones multimedia con controles.", "Wandelt aktive Mediaplayer-Benachrichtigungen um.")
+    val showMediaOnLockTitle get() = t("Show media on lock screen", "Показывать плеер на экране блокировки", "Mostrar en pantalla de bloqueo", "Auf Sperrbildschirm anzeigen")
+    val showMediaOnLockDescription get() = t("Allow converted media capsule visibility when locked.", "Разрешить показ капсулы плеера на экране блокировки.", "Permite ver la cápsula multimedia en pantalla bloqueada.", "Medienkapsel auch bei gesperrtem Bildschirm zeigen.")
+    val useSymbolsInMediaPlayerTitle get() = t("Use compact playback symbols", "Символы вместо текста кнопок", "Usar símbolos compactos", "Kompakte Wiedergabesymbole")
+    val useSymbolsInMediaPlayerDescription get() = t("Replace Play/Pause/Next action labels with compact symbols.", "Заменять подписи кнопок управления на компактные символы.", "Reemplaza etiquetas de control por símbolos.", "Ersetzt Aktionsnamen durch Symbole.")
+    val callsTitle get() = t("Voice & Video Calls", "Звонки", "Llamadas", "Anrufe")
+    val callsDescription get() = t("Live duration timer and controls for active third-party calls.", "Таймер и управление активными звонками в сторонних приложениях.", "Temporizador y controles para llamadas activas.", "Live-Dauer und Steuerung für aktive Anrufe.")
+    val navigationMapsTitle get() = t("Navigation & Maps", "Навигация и карты", "Navegación y mapas", "Navigation & Karten")
+    val navigationMapsDescription get() = t("Turn-by-turn directions and distances in a live capsule.", "Подсказки маршрута и расстояние до поворота на островке.", "Indicaciones y distancias de ruta en vivo.", "Abbiegehinweise und Entfernungen als Live-Kapsel.")
+    val weatherBroadcastsTitle get() = t("Weather", "Погода", "Clima", "Wetter")
+    val weatherBroadcastsDescription get() = t("Extract live temperature from ongoing weather notifications.", "Отображать текущую температуру из постоянных погодных уведомлений.", "Extrae temperatura de notificaciones meteorológicas.", "Extrahiert Temperatur aus laufenden Wetterhinweisen.")
+
+    // Dictionary
+    val dictionaryLanguagesTitle get() = t("Active languages", "Активные языки", "Idiomas activos", "Aktive Sprachen")
+    val dictionaryLanguagesSubtitle get() = t("Choose which built-in parser languages are enabled", "Выберите языки для распознавания уведомлений", "Elige los idiomas activos para el analizador", "Aktive Sprachen für die Erkennung wählen")
+    val dictionaryUpdateAction get() = t("Update dictionaries", "Обновить словари", "Actualizar diccionarios", "Wörterbücher aktualisieren")
+    val dictionaryUpdateDescription get() = t("Fetch latest parser rules from Nessuno6/livebridge", "Загрузить свежие словари из репозитория Nessuno6/livebridge", "Descarga reglas actualizadas desde GitHub", "Aktuelle Regeln von GitHub laden")
+    val dictionaryUpdateDone get() = t("Dictionaries updated", "Словари обновлены", "Diccionarios actualizados", "Wörterbücher aktualisiert")
+    val dictionaryUpdateFailed get() = t("Failed to update dictionaries", "Не удалось обновить словари", "Error al actualizar diccionarios", "Wörterbuch-Update fehlgeschlagen")
+    val dictionaryEditorTitle get() = t("Custom words editor", "Редактор слов", "Editor de palabras", "Wort-Editor")
+    val dictionaryEditorDescription get() = t("Add your own keywords and package hints", "Добавьте собственные ключевые слова и пакеты", "Añade palabras clave y paquetes propios", "Eigene Schlüsselwörter & Pakete hinzufügen")
+    val wordEditorHelp get() = t("Add recognition words and app hints, one per line. Built-in dictionaries and imported rules are kept.", "Добавляйте слова и пакеты по одному на строку. Встроенные словари сохраняются.", "Añade palabras y paquetes, uno por línea.", "Erkennungswörter und App-Hinweise zeilenweise hinzufügen.")
+    val editorClear get() = t("Clear additions", "Очистить добавления", "Borrar añadidos", "Ergänzungen löschen")
+    val editorLimit get() = t("Use at most 100 entries per field, up to 200 characters each.", "Не более 100 строк в поле, до 200 символов.", "Máximo 100 entradas de 200 caracteres.", "Max. 100 Einträge à 200 Zeichen.")
+    val save get() = t("Save", "Сохранить", "Guardar", "Speichern", "Kaydet", "Salvar", "저장", "保存")
+
+    fun dictionaryWordField(key: String): String = when (key) {
+        "otp_strong_triggers" -> t("Verification code words", "Слова для кодов подтверждения", "Palabras para códigos", "Wörter für Bestätigungscodes")
+        "progress_words" -> t("Progress words", "Слова прогресса", "Palabras de progreso", "Fortschrittswörter")
+        "weather_words" -> t("Weather words", "Слова о погоде", "Palabras del clima", "Wetterwörter")
+        "weather_package_hints" -> t("Weather app hints", "Подсказки погодных приложений", "Apps del clima", "Wetter-App-Hinweise")
+        "known_navigation_packages" -> t("Navigation app packages", "Пакеты навигационных приложений", "Paquetes de navegación", "Navigations-Pakete")
+        "navigation_package_markers" -> t("Navigation app hints", "Подсказки навигации", "Indicadores de navegación", "Navigations-Hinweise")
+        "vpn_package_markers" -> t("VPN app hints", "Подсказки VPN-приложений", "Indicadores de VPN", "VPN-App-Hinweise")
+        "order_context_hints" -> t("Order words", "Слова о заказах", "Palabras de pedidos", "Bestellwörter")
+        "food_words" -> t("Food delivery words", "Слова о доставке еды", "Palabras de comida", "Lieferwörter")
+        "food_packages" -> t("Food delivery app hints", "Подсказки доставки еды", "Apps de comida", "Liefer-App-Hinweise")
+        "taxi_words" -> t("Taxi words", "Слова о такси", "Palabras de taxi", "Taxi-Wörter")
+        "taxi_packages" -> t("Taxi app hints", "Подсказки приложений такси", "Apps de taxi", "Taxi-App-Hinweise")
+        else -> key
+    }
+
+    // Per-App Behavior
+    val perAppSettingsTitle get() = appPresentationSettings
+    val defaultsTitle get() = t("Defaults", "По умолчанию", "Predeterminados", "Standardwerte")
+    val defaultsSubtitle get() = t("Tap to configure default presentation for all apps", "Настроить отображение по умолчанию для всех приложений", "Configura la presentación predeterminada", "Standarddarstellung für alle Apps festlegen")
+    val appsListTitle get() = t("Installed apps", "Установленные приложения", "Aplicaciones instaladas", "Installierte Apps")
+    val titleSourceTitle get() = t("Capsule / Title source", "Источник заголовка", "Fuente del título", "Titelquelle")
+    val contentSourceTitle get() = t("Expanded content source", "Источник текста", "Fuente del contenido", "Inhaltsquelle")
+    val iconSourceTitle get() = t("Icon source", "Источник значка", "Fuente del icono", "Symbolquelle")
+    val notificationTitleOption get() = t("Notification title", "Заголовок уведомления", "Título de notificación", "Benachrichtigungstitel")
+    val appTitleOption get() = t("App name", "Название приложения", "Nombre de la app", "App-Name")
+    val notificationTextOption get() = t("Notification text", "Текст уведомления", "Texto de notificación", "Benachrichtigungstext")
+    val notificationIconOption get() = t("Notification icon", "Значок уведомления", "Icono de notificación", "Benachrichtigungssymbol")
+    val appIconOption get() = t("App icon", "Значок приложения", "Icono de la app", "App-Symbol")
+    val customOverrideBadge get() = t("Custom", "Своё", "Personalizado", "Eigene")
+    val exportLabel get() = t("Export overrides", "Экспорт настроек", "Exportar ajustes", "Einstellungen exportieren")
+    val importLabel get() = t("Import overrides", "Импорт настроек", "Importar ajustes", "Einstellungen importieren")
+    val appPresentationSaved get() = t("Saved", "Сохранено", "Guardado", "Gespeichert")
+    val appPresentationSaveFailed get() = t("Failed to save", "Ошибка сохранения", "Error al guardar", "Speichern fehlgeschlagen")
+    val appPresentationDownloadFailed get() = t("Export failed", "Ошибка экспорта", "Error al exportar", "Export fehlgeschlagen")
+    val appPresentationInvalidJson get() = t("Invalid JSON format", "Неверный формат JSON", "JSON no válido", "Ungültiges JSON")
+
+    // Settings tab
+    val settingsTitle get() = navSettings
+    val experimentalTitle get() = t("Experimental", "Экспериментальное", "Experimental", "Experimentell")
+    val brandSpecificTitle get() = t("Brand-Specific", "Для прошивок", "Específico de marca", "Herstellerspezifisch")
+    val appConfigTitle get() = t("App Config", "Конфигурация", "Configuración", "App-Konfiguration")
+    val backupRestoreTitle get() = t("Backup & Restore", "Резервная копия", "Copia y restauración", "Sichern & Wiederherstellen")
+    val supportLiveBridgeTitle get() = t("Support LiveBridge", "Поддержать LiveBridge", "Apoyar a LiveBridge", "LiveBridge unterstützen")
+    val reportBug get() = t("Report Bug", "Сообщить об ошибке", "Informar error", "Fehler melden")
+
+    // Updater
+    val appUpdatesTitle get() = t("App Updates", "Обновления", "Actualizaciones", "App-Updates")
+    val updateProfileNewVersionTitle get() = t("New version available", "Доступна новая версия", "Nueva versión disponible", "Neue Version verfügbar")
+    fun updateProfileVersionSubtitle(current: String, latest: String) =
+        t("$current → $latest (tap to download)", "$current → $latest (нажмите для загрузки)", "$current → $latest (toca para descargar)", "$current → $latest (tippen zum Laden)")
+    val updateProfileAvailableSubtitle get() = t("Tap to open GitHub Releases", "Нажмите, чтобы открыть релизы", "Toca para abrir GitHub Releases", "Tippen für GitHub Releases")
+    val updateProfileOpenSubtitle get() = t("Check Nessuno6/livebridge releases", "Проверить обновления на GitHub", "Comprobar versiones en GitHub", "Releases auf GitHub prüfen")
+    val appUpdateNewVersionTitle get() = t("Update available!", "Есть обновление!", "¡Actualización disponible!", "Update verfügbar!")
+    val appUpdateCheckingTitle get() = t("Checking for updates…", "Проверка обновлений…", "Buscando actualizaciones…", "Suche nach Updates…")
+    val appUpdateAllSetTitle get() = t("You're up to date", "Установлена последняя версия", "Estás al día", "Alles aktuell")
+    val appUpdateDownloadsSubtitle get() = t("Tap to open release page", "Нажмите, чтобы скачать APK", "Toca para abrir la descarga", "Tippen für Download-Seite")
+    val appUpdatePleaseWaitSubtitle get() = t("Contacting GitHub Releases…", "Запрос к GitHub Releases…", "Consultando GitHub…", "Kontaktiere GitHub…")
+    val appUpdateLatestSubtitle get() = t("Tap to check again", "Нажмите для повторной проверки", "Toca para comprobar de nuevo", "Tippen zum erneuten Prüfen")
+    val appUpdateLogTitle get() = t("Release notes", "Что нового", "Notas de la versión", "Versionshinweise")
+    val appUpdateLogLoading get() = t("Loading release notes…", "Загрузка описания…", "Cargando notas…", "Hinweise werden geladen…")
+    val appUpdateLogUnavailable get() = t("No release notes provided.", "Описание релиза отсутствует.", "Sin notas disponibles.", "Keine Hinweise verfügbar.")
+    val updateChecksTitle get() = t("Automatic update checks", "Автопроверка обновлений", "Comprobar actualizaciones", "Automatische Update-Prüfung")
+    val updateChecksDescription get() = t("Notify when a new release is published on Nessuno6/livebridge.", "Уведомлять о новых релизах в репозитории Nessuno6/livebridge.", "Notificar nuevas versiones en GitHub.", "Bei neuen Releases auf GitHub benachrichtigen.")
+    val visitProjectPageTitle get() = t("GitHub Releases", "Страница релизов", "GitHub Releases", "GitHub Releases")
+    val visitGithubTitle get() = t("Source on GitHub", "Репозиторий GitHub", "Código en GitHub", "Quellcode auf GitHub")
+    val updateCheckFailed get() = t("Could not check for updates", "Не удалось проверить обновления", "Error al buscar actualizaciones", "Update-Prüfung fehlgeschlagen")
+    val linkOpenFailed get() = t("Could not open link", "Не удалось открыть ссылку", "No se pudo abrir el enlace", "Link konnte nicht geöffnet werden")
+
+    // Experimental & Brand-Specific
+    val otpDedupTitle get() = t("Remove original OTP message", "Удалять исходный код OTP", "Eliminar mensaje OTP original", "Original-OTP entfernen")
+    val otpDedupDescription get() = t("Hide original notification when converted as an OTP live card.", "Скрывать исходное уведомление при конвертации OTP-кода.", "Oculta el original tras convertir un OTP.", "Blendet Original nach OTP-Konvertierung aus.")
+    val smartConversionDedupTitle get() = t("Remove original Smart notification", "Удалять оригинал умной конвертации", "Eliminar original de conversión inteligente", "Smart-Original entfernen")
+    val smartConversionDedupDescription get() = t("Hide original notification for matched taxi/delivery updates.", "Скрывать исходное уведомление для такси и доставки.", "Oculta originales de taxi y entregas.", "Blendet Originale für Taxi/Lieferung aus.")
+    val animatedIslandTitle get() = t("Animated status cycling", "Анимированная смена статуса", "Alternar texto de cápsula", "Animierter Statuswechsel")
+    val animatedIslandDescription get() = t("Cycle additional route/order details on the status chip.", "Чередовать дополнительные детали заказа или маршрута на островке.", "Alterna detalles adicionales en la cápsula.", "Wechselt Zusatzinfos auf dem Status-Chip.")
+    val updateFrequencyTitle get() = t("Animation interval", "Частота обновления", "Frecuencia de actualización", "Aktualisierungsintervall")
+    val updateFrequencyDescription get() = t("Delay between animated status updates.", "Пауза между сменами текста на островке.", "Intervalo entre actualizaciones animadas.", "Abstand zwischen animierten Updates.")
+    val xiaomiHyperIslandTitle get() = t("Xiaomi HyperIsland bridge", "Мост Xiaomi HyperIsland", "Puente HyperIsland", "Xiaomi HyperIsland")
+    val xiaomiHyperIslandDescription get() = t("Include HyperOS island metadata in mirrored notifications.", "Добавлять метаданные HyperIsland для устройств Xiaomi.", "Incluye metadatos HyperIsland.", "Fügt HyperIsland-Metadaten hinzu.")
+    val aospCuttingTitle get() = t("AOSP chip text truncation", "Сокращение текста капсулы", "Recorte de texto AOSP", "AOSP-Textkürzung")
+    val aospCuttingDescription get() = t("Limit short critical text length for compact status bar pills.", "Ограничивать длину текста на компактной пилюле.", "Limita la longitud del texto en la cápsula.", "Begrenzt Textlänge in kompakten Status-Pills.")
+    val lengthTitle get() = t("Maximum length", "Максимальная длина", "Longitud máxima", "Maximale Länge")
+    val aospCuttingLengthDescription get() = t("Maximum characters shown on the compact status chip.", "Максимум символов на компактном островке.", "Máximo de caracteres en la cápsula.", "Maximale Zeichenanzahl im Chip.")
+
+    // Permissions
+    val listenerAccess get() = t("Notification listener access", "Доступ к уведомлениям", "Acceso a notificaciones", "Benachrichtigungszugriff")
+    val postNotifications get() = t("Post notifications", "Отправка уведомлений", "Publicar notificaciones", "Benachrichtigungen senden")
+    val liveUpdatesAccess get() = t("Live Updates promotion access", "Доступ к Live Updates", "Acceso a Live Updates", "Live-Updates-Zugriff")
+    val promotionUnavailableStatus get() = t("Unavailable on this firmware", "Недоступно в этой прошивке", "No disponible", "Nicht verfügbar")
+    val promotionUnknownStatus get() = t("Could not check access", "Не удалось проверить", "No se pudo comprobar", "Unbekannt")
+    val promotionUnavailableHelp get() = t("The firmware manages Live Updates promotion internally.", "Прошивка управляет отображением Live Updates самостоятельно.", "El firmware gestiona Live Updates internamente.", "Die Firmware verwaltet Live Updates intern.")
+    val permissionGranted get() = t("Permission granted", "Разрешение выдано", "Permiso concedido", "Berechtigung erteilt")
+    val permissionDenied get() = t("Permission denied", "Разрешение отклонено", "Permiso denegado", "Berechtigung verweigert")
+
+    // App Config
+    val themeTitle get() = t("Theme", "Тема", "Tema", "Design")
+    val themeDescription get() = t("Choose system, light, or One UI true-black dark appearance.", "Выберите системную, светлую или тёмную тему One UI.", "Elige tema del sistema, claro u oscuro.", "System-, Hell- oder Dunkelmodus wählen.")
+    val themeSystem get() = t("Follow system", "Как в системе", "Sistema", "Systemstandard")
+    val themeLight get() = t("Light", "Светлая", "Claro", "Hell")
+    val themeDark get() = t("Dark (True Black)", "Тёмная (AMOLED)", "Oscuro", "Dunkel")
+    val hapticsTitle get() = t("Haptic feedback", "Тактильный отклик", "Respuesta háptica", "Haptisches Feedback")
+    val hapticsDescription get() = t("Subtle One UI vibration feedback on toggles and taps.", "Лёгкая вибрация при нажатии кнопок и переключателей.", "Vibración sutil al pulsar controles.", "Subtile Vibration bei Schaltern und Taps.")
+    val appLanguageTitle get() = t("App language", "Язык приложения", "Idioma de la app", "App-Sprache")
+    val appLanguageDescription get() = t("Override UI and notification channel language.", "Выбрать язык интерфейса и каналов LiveBridge.", "Elegir el idioma de la interfaz.", "App- und Kanalsprache festlegen.")
+    val appLanguageSystem get() = t("System default", "Системный", "Predeterminado del sistema", "Systemstandard")
+    val hideFromRecentsTitle get() = t("Hide from recent apps", "Скрывать из недавних", "Ocultar de recientes", "Aus Zuletzt verwendet ausblenden")
+    val hideFromRecentsDescription get() = t("Hide LiveBridge in the system app switcher.", "Скрывать LiveBridge в меню недавних приложений.", "Oculta LiveBridge del selector reciente.", "Blendet LiveBridge im App-Umschalter aus.")
+    val textFiltersTitle get() = t("Notification text filters", "Фильтры по тексту", "Filtros de texto", "Textfilter")
+    val textFiltersDescription get() = t("Allow, exclude, or customize island text by keywords.", "Разрешать, исключать или настраивать текст островка.", "Permite, excluye o personaliza texto.", "Text nach Schlüsselwörtern filtern/anpassen.")
+    val sourceChannelsTitle get() = t("Source notification channels", "Каналы источников", "Canales de origen", "Quellkanäle")
+    val sourceChannelsDescription get() = t("Enable or block specific source notification channels.", "Выбирайте каналы уведомлений, доступные для конвертации.", "Activa o bloquea canales específicos.", "Einzelne Quellkanäle erlauben/sperren.")
+    val wearOsTitle get() = t("Bridge to Wear OS", "Транслировать на Wear OS", "Enviar a Wear OS", "An Wear OS senden")
+    val wearOsDescription get() = t("Allow LiveBridge notifications to bridge to paired watches.", "Разрешить отправку живых уведомлений на часы Wear OS.", "Permite enviar cápsulas a relojes Wear OS.", "Live-Benachrichtigungen an Wear OS senden.")
+    val wearOsUnavailable get() = t("Requires Android 16+", "Требуется Android 16+", "Requiere Android 16+", "Erfordert Android 16+")
+    val keepAliveForegroundTitle get() = t("Keep-alive foreground service", "Фоновая служба стабильности", "Servicio en primer plano", "Keep-Alive-Vordergrunddienst")
+    val keepAliveForegroundDescription get() = t("Prevent aggressive background termination of the listener.", "Защищает службу уведомлений от выгрузки системой.", "Evita que el sistema cierre el servicio.", "Schützt vor Beendigung im Hintergrund.")
+    val syncDndTitle get() = t("Sync with Do Not Disturb", "Синхронизация с «Не беспокоить»", "Sincronizar con No molestar", "Mit Nicht stören synchronisieren")
+    val syncDndDescription get() = t("Pause notification conversion while DND is active.", "Приостанавливать конвертацию в режиме «Не беспокоить».", "Pausa la conversión en modo No molestar.", "Pausiert Umwandlung bei Nicht stören.")
+    val preventDismissingTitle get() = t("Keep mirrored card on source dismiss", "Сохранять карточку после смахивания оригинала", "Mantener al descartar original", "Bei Quell-Schließung behalten")
+    val preventDismissingDescription get() = t("Keep live card active if you dismiss the source notification.", "Не закрывать карточку при удалении исходного уведомления.", "Mantiene la cápsula si descartas el original.", "Behält Live-Karte nach Quell-Wisch.")
+    val hideLockscreenContentTitle get() = t("Hide content on lock screen", "Скрывать содержимое на экране блокировки", "Ocultar en pantalla de bloqueo", "Auf Sperrbildschirm verbergen")
+    val hideLockscreenContentDescription get() = t("Mask sensitive notification details while device is locked.", "Скрывать текст уведомлений на заблокированном экране.", "Oculta contenido sensible al estar bloqueado.", "Verbirgt Inhalte auf dem Sperrbildschirm.")
+    val convertedSoundTitle get() = t("Converted notification sound", "Звук конвертированных уведомлений", "Sonido de notificación convertida", "Ton für umgewandelte Hinweise")
+    val convertedSoundDescription get() = t("Play default notification sound for mirrored live cards.", "Воспроизводить звук при появлении карточки LiveBridge.", "Reproduce sonido para tarjetas convertidas.", "Spielt Ton für LiveBridge-Karten ab.")
+    val convertedVibrationTitle get() = t("Converted notification vibration", "Вибрация конвертированных уведомлений", "Vibración de notificación convertida", "Vibration für Hinweise")
+    val convertedVibrationDescription get() = t("Vibrate when a mirrored notification is posted.", "Вибрировать при публикации живого уведомления.", "Vibra al publicar una tarjeta convertida.", "Vibriert bei neuen Live-Karten.")
+    val disableHintsTitle get() = t("Disable UI hints", "Отключить подсказки", "Desactivar sugerencias", "Hinweise deaktivieren")
+    val disableHintsDescription get() = t("Hide inline guidance banners throughout the app.", "Скрывать поясняющие подсказки в интерфейсе.", "Oculta mensajes de ayuda.", "Blendet Hilfehinweise aus.")
+    val conversionLogTitle get() = t("Conversion log", "Журнал конвертаций", "Registro de conversiones", "Umwandlungsprotokoll")
+    val conversionLogDescription get() = t("Record recent converted notifications for inspection.", "Сохранять историю преобразованных уведомлений.", "Guarda el historial de conversiones.", "Zeichnet letzte Umwandlungen auf.")
+    val logLengthTitle get() = t("Maximum log size", "Размер журнала", "Tamaño máximo del registro", "Maximale Protokollgröße")
+    val logLengthDescription get() = t("Oldest records are trimmed once this limit is reached.", "Старые записи удаляются при превышении лимита.", "Los registros antiguos se eliminan al superar el límite.", "Ältere Einträge werden bei Erreichen entfernt.")
+    val settingsSaveError get() = t("Could not save setting", "Не удалось сохранить настройку", "No se pudo guardar", "Speichern fehlgeschlagen")
+
+    // Source channels & text filters
+    val sourceChannelsEmpty get() = t("No source channels observed yet. Trigger notifications from apps first.", "Каналы ещё не зафиксированы. Дождитесь уведомлений от приложений.", "Aún no hay canales registrados.", "Noch keine Quellkanäle erfasst.")
+    val sourceChannelsError get() = t("Could not load source channels", "Не удалось загрузить каналы", "Error al cargar canales", "Quellkanäle nicht ladbar")
+    val filterAllApps get() = t("All apps (global)", "Все приложения (общий)", "Todas las apps (global)", "Alle Apps (global)")
+    val filterAllowWords get() = t("Must contain (one phrase per line)", "Должно содержать (строка = фраза)", "Debe contener (una por línea)", "Muss enthalten (eine pro Zeile)")
+    val filterMatchAll get() = t("Require all allowed phrases", "Требовать все разрешённые фразы", "Exigir todas las frases", "Alle erlaubten verlangen")
+    val filterDenyWords get() = t("Do not convert if it contains", "Не конвертировать, если содержит", "No convertir si contiene", "Nicht umwandeln bei")
+    val filterTemplateTitle get() = t("Custom island text (optional)", "Свой текст островка (опционально)", "Texto de cápsula personalizado", "Eigener Kapseltext (optional)")
+    val filterTemplateHelp get() = t("Variables: {title}, {text}, {app}. Leave blank to use default.", "Переменные: {title}, {text}, {app}. Пусто = стандартный вид.", "Variables: {title}, {text}, {app}.", "Variablen: {title}, {text}, {app}.")
+    val filterHelp get() = t("Case-insensitive matching. Exclusions take priority.", "Регистр не важен. Запрещённые слова имеют приоритет.", "Sin distinción de mayúsculas.", "Groß-/Kleinschreibung ignoriert.")
+
+    // Backup & Restore
+    val exportLiveBridgeSettingsTitle get() = t("Export settings (.lbst)", "Экспорт настроек (.lbst)", "Exportar ajustes (.lbst)", "Einstellungen exportieren (.lbst)")
+    val importLiveBridgeSettingsTitle get() = t("Import settings (.lbst)", "Импорт настроек (.lbst)", "Importar ajustes (.lbst)", "Einstellungen importieren (.lbst)")
+    val importFromDebugTitle get() = t("Import from clipboard JSON", "Импорт JSON из буфера", "Importar JSON del portapapeles", "Aus Zwischenablage importieren")
+    val liveBridgeSettingsExported get() = t("Backup saved to Downloads", "Копия сохранена в Загрузки", "Copia guardada en Descargas", "Backup in Downloads gespeichert")
+    val liveBridgeSettingsExportFailed get() = t("Failed to export backup", "Ошибка экспорта резервной копии", "Error al exportar copia", "Backup-Export fehlgeschlagen")
+    val liveBridgeSettingsImported get() = t("Settings restored", "Настройки восстановлены", "Ajustes restaurados", "Einstellungen wiederhergestellt")
+    val liveBridgeSettingsImportFailed get() = t("Invalid backup file", "Неверный файл резервной копии", "Archivo de copia no válido", "Ungültige Sicherungsdatei")
+    val copyOldDebugJsonFirst get() = t("Copy valid JSON to clipboard first", "Сначала скопируйте корректный JSON", "Copia primero un JSON válido", "Zuerst gültiges JSON kopieren")
+
+    // Support
+    val supportIntroTitle get() = t("Keep LiveBridge growing", "Поддержите развитие LiveBridge", "Apoya a LiveBridge", "LiveBridge unterstützen")
+    val supportIntroBody get() = t("LiveBridge is open-source and crafted for Samsung One UI Live Updates.", "LiveBridge — открытый проект для интеграции уведомлений с One UI Now Bar.", "Proyecto de código abierto para Samsung Now Bar.", "Open-Source-Projekt für Samsung One UI Live Updates.")
+    val supportBoostyTitle get() = "Boosty"
+    val supportBoostySubtitle get() = t("Support the original project author", "Поддержать автора проекта", "Apoyar al autor", "Projektautor unterstützen")
+    val supportDiscussTitle get() = t("Telegram Community", "Сообщество Telegram", "Comunidad en Telegram", "Telegram-Community")
+    val supportDiscussSubtitle get() = "@livebridge_dev"
+    val supportGithubTitle get() = t("GitHub Repository", "Репозиторий GitHub", "Repositorio en GitHub", "GitHub-Repository")
+    val supportGithubSubtitle get() = "Nessuno6/livebridge"
+
+    // Report Bug
+    val copyDebugJsonTitle get() = t("Copy debug JSON", "Копировать отладочный JSON", "Copiar JSON de depuración", "Debug-JSON kopieren")
+    val copyDebugJsonDescription get() = t("Includes device info, permissions, and current rules (no notification content).", "Содержит параметры устройства, права и правила (без текстов уведомлений).", "Incluye dispositivo, permisos y reglas.", "Enthält Gerätedaten, Rechte und Regeln.")
+    val openGithubPageTitle get() = t("Open GitHub Issues", "Открыть GitHub Issues", "Abrir GitHub Issues", "GitHub Issues öffnen")
+    val openGithubPageDescription get() = t("File a bug report on Nessuno6/livebridge.", "Создать отчёт об ошибке в репозитории Nessuno6/livebridge.", "Reporta un fallo en GitHub.", "Fehlerbericht auf GitHub erstellen.")
+    val autoCopyDebugJsonTitle get() = t("Auto-copy debug JSON", "Автокопирование JSON", "Copiado automático", "Debug-JSON automatisch kopieren")
+    val autoCopyDebugJsonDescription get() = t("Copy diagnostics automatically before opening GitHub Issues.", "Копировать диагностику автоматически перед переходом на GitHub.", "Copia el diagnóstico antes de abrir GitHub.", "Kopiert Diagnose automatisch vor dem Öffnen.")
+    val bugReportCopied get() = t("Debug JSON copied", "Отладочный JSON скопирован", "JSON de depuración copiado", "Debug-JSON kopiert")
+    val bugReportCopyFailed get() = t("Failed to copy debug JSON", "Не удалось скопировать JSON", "Error al copiar JSON", "Kopieren fehlgeschlagen")
+
+    companion object {
+        fun forTag(preferenceTag: String): AppStrings {
+            val sysLang = Locale.getDefault().language.lowercase(Locale.ROOT)
+            val normalized = preferenceTag.trim().lowercase(Locale.ROOT)
+            val resolved = when {
+                normalized.isBlank() || normalized == "system" -> sysLang
+                normalized.startsWith("pt") -> "pt-br"
+                normalized.startsWith("zh") -> "zh"
+                else -> normalized.substringBefore('-')
+            }
+            return AppStrings(resolved)
+        }
+    }
+}

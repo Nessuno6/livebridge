@@ -13,30 +13,27 @@
 
     <application
         android:label="LiveBridge"
-        android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:roundIcon="@mipmap/launcher_icon"
         android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.LiveBridge"
     >
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
-            android:theme="@style/LaunchTheme"
+            android:theme="@style/Theme.LiveBridge"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize"
         >
-            <meta-data
-                android:name="io.flutter.embedding.android.NormalTheme"
-                android:resource="@style/NormalTheme"
-            />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
         <service
             android:name=".liveupdate.LiveUpdateNotificationListenerService"
             android:exported="false"
@@ -95,8 +92,6 @@
             android:name=".liveupdate.MirrorContentIntentReceiver"
             android:exported="false"
         />
-
-        <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>
 
     <queries>

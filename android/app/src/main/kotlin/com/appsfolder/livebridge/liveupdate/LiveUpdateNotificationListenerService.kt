@@ -167,7 +167,10 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
                 LiveUpdateNotifier.handleMirroredRemoved(applicationContext, sbn)
                 return@post
             }
-            if (consumeSelfDismissedSourceKey(sbn.key)) return@post
+            if (consumeSelfDismissedSourceKey(sbn.key)) {
+                refreshPolicy.remove(sbn.key)
+                return@post
+            }
             if (!sourceLifecycle.removed(sbn.key)) return@post
             // Rebuild any remaining members of an aggregate on the next snapshot.
             refreshPolicy.invalidate()
@@ -278,37 +281,50 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         if (result.retainOriginal) {
             return
         }
-        val appPresentationRemoveOriginal = AppPresentationOverridesLoader
-            .get(prefs)
-            .resolve(sbn.packageName.lowercase())
-            .removeOriginalMessage
-        val shouldDismiss = appPresentationRemoveOriginal || when (result.dedupKind) {
-            LiveUpdateNotifier.MirrorDedupKind.OTP -> {
-                prefs.getOtpRemoveOriginalMessageEnabled() &&
-                    prefs.isOtpPackageAllowed(sbn.packageName)
+        val overridesState = AppPresentationOverridesLoader.get(prefs)
+        val pkgLower = sbn.packageName.lowercase()
+        val hasExplicitPkgOverride = overridesState.packageOverrides.containsKey(pkgLower)
+        val appPresentationRemoveOriginal = overridesState.resolve(pkgLower).removeOriginalMessage
+        val shouldDismiss = if (hasExplicitPkgOverride) {
+            appPresentationRemoveOriginal
+        } else {
+            appPresentationRemoveOriginal || when (result.dedupKind) {
+                LiveUpdateNotifier.MirrorDedupKind.OTP -> {
+                    prefs.getOtpRemoveOriginalMessageEnabled() &&
+                        prefs.isOtpPackageAllowed(sbn.packageName)
+                }
+                LiveUpdateNotifier.MirrorDedupKind.STATUS -> {
+                    prefs.getSmartRemoveOriginalMessageEnabled() &&
+                        prefs.isSmartPackageAllowed(sbn.packageName)
+                }
+                LiveUpdateNotifier.MirrorDedupKind.PROGRESS -> {
+                    prefs.getSmartRemoveOriginalMessageEnabled()
+                }
+                else -> false
             }
-            LiveUpdateNotifier.MirrorDedupKind.STATUS -> {
-                prefs.getSmartRemoveOriginalMessageEnabled() &&
-                    prefs.isSmartPackageAllowed(sbn.packageName)
-            }
-            else -> false
         }
         if (!shouldDismiss) {
             return
         }
 
-        // Limit identical reposts, not a burst of different messages in the same app/channel.
-        val title = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val contentRevision = (title + "\n" + extractLogText(sbn.notification)).hashCode()
+        // Limit identical reposts, not a burst of different messages or progress ticks in the same app/channel.
+        val extras = sbn.notification.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val progress = extras.getInt(Notification.EXTRA_PROGRESS, -1)
+        val progressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, -1)
+        val progressIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        val contentRevision = "$title\n${extractLogText(sbn.notification)}\n$progress/$progressMax/$progressIndeterminate".hashCode()
         val removalKey = "${sbn.packageName}|${sbn.notification.channelId}|${sbn.id}|$contentRevision"
         if (!originalRemovalPolicy.mayRemove(removalKey, SystemClock.elapsedRealtime(), persistent = false)) return
         rememberSelfDismissedSourceKey(sbn.key)
         sourceLifecycle.retainMirrorAfterRemoval(sbn.key)
         try {
-            if (sbn.isClearable) {
+            if (sbn.isOngoing || !sbn.isClearable) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+                }
+            } else {
                 cancelNotification(sbn.key)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                snoozeNotification(sbn.key, 3_600_000L)
             }
         } catch (error: Throwable) {
             sourceLifecycle.cancelRetention(sbn.key)
@@ -380,6 +396,7 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         private const val MAX_REBIND_DELAY_MS = 30_000L
         private const val MAX_REBIND_ATTEMPTS = 6
         private const val SNAPSHOT_SYNC_INTERVAL_MS = 4_000L
+        private const val ONGOING_SNOOZE_DURATION_MS = 86_400_000L
 
         fun requestRebindIfEnabled(context: Context, reason: String): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
