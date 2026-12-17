@@ -56,7 +56,7 @@ internal data class AppPresentationOverride(
     val iconSource: NotificationIconSource = NotificationIconSource.NOTIFICATION,
     val titleSource: NotificationTitleSource? = null,
     val contentSource: NotificationContentSource? = null,
-    val removeOriginalMessage: Boolean = false
+    val removeOriginalMessage: Boolean = true
 ) {
     fun usesExplicitSources(): Boolean {
         return titleSource != null || contentSource != null
@@ -75,7 +75,7 @@ internal data class AppPresentationOverride(
                 iconSource == NotificationIconSource.NOTIFICATION &&
                 resolvedTitleSource() == NotificationTitleSource.NOTIFICATION_TITLE &&
                 resolvedContentSource() == NotificationContentSource.NOTIFICATION_TEXT &&
-                !removeOriginalMessage
+                removeOriginalMessage
     }
 }
 
@@ -174,16 +174,14 @@ internal object AppPresentationOverridesCodec {
             iconSource = NotificationIconSource.from(item.optString(KEY_ICON_SOURCE)),
             titleSource = titleSource,
             contentSource = contentSource,
-            removeOriginalMessage = item.optBoolean(KEY_REMOVE_ORIGINAL_MESSAGE, false)
+            removeOriginalMessage = item.optBoolean(KEY_REMOVE_ORIGINAL_MESSAGE, true)
         )
     }
 
     private fun encodeEntry(entry: AppPresentationOverride): JSONObject {
         return JSONObject().apply {
             put(KEY_ICON_SOURCE, entry.iconSource.id)
-            if (entry.removeOriginalMessage) {
-                put(KEY_REMOVE_ORIGINAL_MESSAGE, true)
-            }
+            put(KEY_REMOVE_ORIGINAL_MESSAGE, entry.removeOriginalMessage)
             if (entry.usesExplicitSources()) {
                 put(KEY_TITLE_SOURCE, entry.resolvedTitleSource().id)
                 put(KEY_CONTENT_SOURCE, entry.resolvedContentSource().id)

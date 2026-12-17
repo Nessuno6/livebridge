@@ -132,6 +132,14 @@ object LiveUpdateNotifier {
         IconCompat.createWithBitmap(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
     }
     private val progressColor = Color.valueOf(15f / 255f, 118f / 255f, 110f / 255f, 1f).toArgb()
+    private val FINISHED_TRANSFER_REGEX = Regex(
+        """\b(download(?:ed|s?\s+complete[d]?)|upload(?:ed|s?\s+complete[d]?)|transfer\s+complete[d]?|install(?:ed|ation\s+complete[d]?)|update[d]?\s+complete[d]?|finished|completed|done|failed|cancell?ed|aborted|disconnected)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val CONNECTING_STATE_REGEX = Regex(
+        """\b(connecting|pairing|reconnecting|searching)\b|연결\s*중|подключение|连接中|連接中|conectando""",
+        RegexOption.IGNORE_CASE
+    )
     private val animationHandler = NotificationProcessing.handler
     private var channelSignature: String? = null
     private var channelsCheckedAt = 0L
@@ -886,7 +894,7 @@ object LiveUpdateNotifier {
                             initialToken = smartStatusText
                         )
                     }
-                    mirroredResult(dedupKind = dedupKind, retainOriginal = smartRuleId == "external_device")
+                    mirroredResult(dedupKind = dedupKind, retainOriginal = false)
                 }
 
                 hasNativeProgress -> {
@@ -1871,6 +1879,22 @@ object LiveUpdateNotifier {
             null
         }
 
+        val resolvedColor = if (source.color != Notification.COLOR_DEFAULT) {
+            source.color
+        } else {
+            progressColor
+        }
+        val combinedStatusText = "$contentTitle $contentText ${smartShortTextOverride.orEmpty()}"
+        val isProgressComplete = hasProgress && (
+            (determinateProgressPercent != null && determinateProgressPercent >= 100) ||
+                FINISHED_TRANSFER_REGEX.containsMatchIn(combinedStatusText)
+        )
+        val isTransientConnecting = !isProgressComplete && (
+            CONNECTING_STATE_REGEX.containsMatchIn(smartShortTextOverride.orEmpty()) ||
+                (smartRuleId == "external_device" &&
+                    CONNECTING_STATE_REGEX.containsMatchIn(combinedStatusText))
+        )
+
         val builder = NotificationCompat.Builder(
             context,
             mirrorChannel.id(convertedNotificationSound, convertedNotificationVibration)
@@ -1879,11 +1903,11 @@ object LiveUpdateNotifier {
             .setContentText(if (contentText == "Live update in progress") NativeAppStrings.text(context, contentText, contentText, "Actualización en curso", "Live Update läuft") else contentText)
             .setSubText(appName)
             .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setAutoCancel(false)
+            .setOngoing(!isProgressComplete)
+            .setAutoCancel(isProgressComplete)
             .setWhen(callChronometerStart ?: resolveStableWhen(source, sbn.postTime))
             .setShowWhen(callChronometerStart != null)
-            .setColor(progressColor)
+            .setColor(resolvedColor)
             .setCategory(
                 if (callMirrorActive) {
                     Notification.CATEGORY_CALL
@@ -1895,6 +1919,13 @@ object LiveUpdateNotifier {
             )
             .setVisibility(visibility)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+
+        if (isProgressComplete) {
+            builder.setTimeoutAfter(3_000L)
+            NotificationProcessing.sourceLifecycle.cancelRetention(sbn.key)
+        } else if (hasProgress || mirrorChannel == MirrorNotificationChannel.PROGRESS_NOTIFICATIONS || isTransientConnecting) {
+            builder.setTimeoutAfter(25_000L)
+        }
 
         if (!convertedNotificationSound && !convertedNotificationVibration) {
             builder.setSilent(true).setDefaults(0)

@@ -442,9 +442,9 @@ class ConverterPrefs(context: Context) {
 
     fun getOtpRemoveOriginalMessageEnabled(): Boolean {
         return if (prefs.contains(KEY_OTP_REMOVE_ORIGINAL_MESSAGE_ENABLED)) {
-            prefs.getBoolean(KEY_OTP_REMOVE_ORIGINAL_MESSAGE_ENABLED, false)
+            prefs.getBoolean(KEY_OTP_REMOVE_ORIGINAL_MESSAGE_ENABLED, true)
         } else {
-            getLegacyNotificationDedupEnabled()
+            true
         }
     }
 
@@ -454,10 +454,9 @@ class ConverterPrefs(context: Context) {
 
     fun getSmartRemoveOriginalMessageEnabled(): Boolean {
         return if (prefs.contains(KEY_SMART_REMOVE_ORIGINAL_MESSAGE_ENABLED)) {
-            prefs.getBoolean(KEY_SMART_REMOVE_ORIGINAL_MESSAGE_ENABLED, false)
+            prefs.getBoolean(KEY_SMART_REMOVE_ORIGINAL_MESSAGE_ENABLED, true)
         } else {
-            getLegacyNotificationDedupEnabled() &&
-                getLegacyNotificationDedupMode() == NotificationDedupMode.OTP_STATUS.id
+            true
         }
     }
 

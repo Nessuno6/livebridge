@@ -275,7 +275,7 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         if (!result.mirrored) {
             return
         }
-        if (!sbn.isClearable || result.retainOriginal) {
+        if (result.retainOriginal) {
             return
         }
         val appPresentationRemoveOriginal = AppPresentationOverridesLoader
@@ -309,7 +309,11 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         rememberSelfDismissedSourceKey(sbn.key)
         sourceLifecycle.retainMirrorAfterRemoval(sbn.key)
         try {
-            cancelNotification(sbn.key)
+            if (sbn.isClearable) {
+                cancelNotification(sbn.key)
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                snoozeNotification(sbn.key, 3_600_000L)
+            }
         } catch (error: Throwable) {
             sourceLifecycle.cancelRetention(sbn.key)
             forgetSelfDismissedSourceKey(sbn.key)
