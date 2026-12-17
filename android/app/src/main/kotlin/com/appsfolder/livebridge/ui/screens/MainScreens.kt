@@ -561,20 +561,14 @@ fun SettingsTabScreen(
             OneUiCardGroup {
                 OneUiListRow(
                     title = s.experimentalTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_category_utilities),
-                    leadingIconUntinted = true,
                     onClick = { onNavigate(Routes.SETTINGS_EXPERIMENTAL) }
                 )
                 OneUiListRow(
                     title = s.brandSpecificTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_category_display),
-                    leadingIconUntinted = true,
                     onClick = { onNavigate(Routes.SETTINGS_BRAND) }
                 )
                 OneUiListRow(
                     title = s.accessTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_category_security_privacy),
-                    leadingIconUntinted = true,
                     trailing = if (state.hasPermissionIssues) {
                         {
                             Icon(
@@ -591,26 +585,25 @@ fun SettingsTabScreen(
                 )
                 OneUiListRow(
                     title = s.appConfigTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_category_mode),
-                    leadingIconUntinted = true,
                     onClick = { onNavigate(Routes.SETTINGS_APP_CONFIG) }
                 )
                 OneUiListRow(
                     title = s.backupRestoreTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_category_battery_performance),
-                    leadingIconUntinted = true,
+                    showDivider = false,
                     onClick = { onNavigate(Routes.SETTINGS_BACKUP) }
                 )
+            }
+        }
+
+        item(key = "settings-support-list") {
+            Spacer(Modifier.height(12.dp))
+            OneUiCardGroup {
                 OneUiListRow(
                     title = s.supportLiveBridgeTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_category_nowplaying),
-                    leadingIconUntinted = true,
                     onClick = { onNavigate(Routes.SETTINGS_SUPPORT) }
                 )
                 OneUiListRow(
                     title = s.reportBug,
-                    leadingIcon = painterResource(R.drawable.oui_ic_category_accessibility),
-                    leadingIconUntinted = true,
                     showDivider = false,
                     onClick = { onNavigate(Routes.SETTINGS_REPORT_BUG) }
                 )
