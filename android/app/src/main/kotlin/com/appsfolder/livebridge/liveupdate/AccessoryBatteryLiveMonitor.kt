@@ -254,12 +254,7 @@ object AccessoryBatteryLiveMonitor {
                         cradle = widgetGroup.cradle
                     )
                     val formatted = AccessoryBatteryPolicy.formatBudsBatteryDisplay(compact, split)
-                    val isSingleBud = (widgetGroup.left == null) xor (widgetGroup.right == null)
-                    val iconRes = if (isSingleBud) {
-                        R.drawable.oui_systemui_ic_buds4_solid
-                    } else {
-                        R.drawable.oui_list_ic_true_wireless_earbuds
-                    }
+                    val iconRes = R.drawable.oui_systemui_ic_buds4_solid
                     result += ConnectedAccessoryBattery(
                         key = device.address,
                         displayName = rawName,
@@ -365,7 +360,7 @@ object AccessoryBatteryLiveMonitor {
         val lower = deviceName.lowercase(Locale.ROOT)
         return when {
             lower.contains("buds") || lower.contains("earbud") || lower.contains("airpod") || lower.contains("auricolar") ->
-                if (isPair) R.drawable.oui_list_ic_true_wireless_earbuds else R.drawable.oui_systemui_ic_buds4_solid
+                R.drawable.oui_systemui_ic_buds4_solid
             lower.contains("watch") || lower.contains("orologio") ->
                 R.drawable.oui_list_ic_wearable
             lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->
