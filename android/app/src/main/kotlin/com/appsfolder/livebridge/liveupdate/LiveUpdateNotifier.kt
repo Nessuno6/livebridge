@@ -828,13 +828,27 @@ object LiveUpdateNotifier {
                             parserDictionary = parserDictionary
                         ) ?: defaultSmartStatus
 
-                        "external_device" -> extractExternalDeviceStatusText(
-                            context = context,
-                            notification = sourceNotification,
-                            fallbackTitle = sourceSbn.packageName,
-                            stageValue = routeState.stageValue,
-                            parserDictionary = parserDictionary
-                        ) ?: defaultSmartStatus
+                        "external_device" -> {
+                            val batteryTitle = sourceNotification.extras
+                                .getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                            val batteryBody = collectNotificationText(
+                                notification = sourceNotification,
+                                fallbackTitle = sourceSbn.packageName,
+                                includeRemoteViewTexts = false
+                            )
+                            AccessoryBatteryPolicy.detect(
+                                packageName = sourceSbn.packageName,
+                                channelId = sourceNotification.channelId,
+                                title = batteryTitle,
+                                text = batteryBody
+                            )?.shortText ?: extractExternalDeviceStatusText(
+                                context = context,
+                                notification = sourceNotification,
+                                fallbackTitle = sourceSbn.packageName,
+                                stageValue = routeState.stageValue,
+                                parserDictionary = parserDictionary
+                            ) ?: defaultSmartStatus
+                        }
 
                         "vpn" -> formatDominantVpnTrafficText(vpnTraffic) ?: defaultSmartStatus
 
@@ -2372,6 +2386,32 @@ object LiveUpdateNotifier {
                 source = source,
                 parserDictionary = parserDictionary
             )?.let { return it }
+        }
+
+        if (externalDevicesEnabled) {
+            val batteryTitle = source.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val batteryMatch = AccessoryBatteryPolicy.detect(
+                packageName = packageLower,
+                channelId = source.channelId,
+                title = batteryTitle,
+                text = combinedText
+            )
+            if (batteryMatch != null) {
+                val deviceSlug = batteryMatch.deviceName
+                    ?.lowercase(Locale.ROOT)
+                    ?.replace(Regex("[^a-z0-9]+"), "_")
+                    ?.trim('_')
+                    ?.take(24)
+                    ?.ifEmpty { null }
+                    ?: "battery"
+                return SmartStageMatch(
+                    aggregateKey = "$packageLower:external_device:battery_$deviceSlug",
+                    stageValue = 1,
+                    maxStage = 1,
+                    compactOrderCode = null,
+                    keepHighestStage = false
+                )
+            }
         }
 
         return null
