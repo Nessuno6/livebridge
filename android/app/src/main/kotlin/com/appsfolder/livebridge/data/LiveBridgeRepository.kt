@@ -11,9 +11,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -21,8 +18,6 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.util.Log
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -293,6 +288,7 @@ class LiveBridgeRepository(private val appContext: Context) {
         LiveUpdateNotifier.refreshWearOsBridging(appContext)
         LiveUpdateNotificationListenerService.invalidateSnapshotCache()
         syncNetworkSpeedForegroundService()
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(appContext)
         return true
     }
 
@@ -323,12 +319,11 @@ class LiveBridgeRepository(private val appContext: Context) {
                 val pkg = activityInfo.packageName
                 if (pkg == appContext.packageName) return@forEach
                 val label = resolveInfo.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
-                val icon = drawableToImageBitmap(resolveInfo.loadIcon(pm))
                 entriesByPackage[pkg] = InstalledAppInfo(
                     packageName = pkg,
                     label = label,
                     isSystem = isSystemApp(activityInfo.applicationInfo),
-                    iconBitmap = icon
+                    iconBitmap = null
                 )
             }
 
@@ -338,12 +333,11 @@ class LiveBridgeRepository(private val appContext: Context) {
                 if (pkg.isEmpty() || pkg == appContext.packageName) return@forEach
                 if (!isSystemApp(appInfo) || entriesByPackage.containsKey(pkg)) return@forEach
                 val label = appInfo.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
-                val icon = drawableToImageBitmap(appInfo.loadIcon(pm))
                 entriesByPackage[pkg] = InstalledAppInfo(
                     packageName = pkg,
                     label = label,
                     isSystem = true,
-                    iconBitmap = icon
+                    iconBitmap = null
                 )
             }
 
@@ -359,18 +353,6 @@ class LiveBridgeRepository(private val appContext: Context) {
         if (info == null) return false
         return (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
             (info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-    }
-
-    private fun drawableToImageBitmap(drawable: Drawable?): ImageBitmap? {
-        drawable ?: return null
-        return runCatching {
-            val sizePx = 96
-            val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            drawable.setBounds(0, 0, sizePx, sizePx)
-            drawable.draw(canvas)
-            bitmap.asImageBitmap()
-        }.getOrNull()
     }
 
     suspend fun loadConversionLogPage(offset: Int, limit: Int): ConversionLogPageResult =

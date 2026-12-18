@@ -124,6 +124,8 @@ val OneUiDarkColors = OneUiColors(
 object OneUiShapes {
     val Capsule = CircleShape
     val Card = RoundedCornerShape(26.dp)
+    val CardTop = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+    val CardBottom = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
     val Panel = RoundedCornerShape(28.dp)
     val TileSmall = RoundedCornerShape(16.dp)
     val Thumb = RoundedCornerShape(12.dp)

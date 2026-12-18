@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -68,8 +69,10 @@ import com.appsfolder.livebridge.ui.oneui.OneUiShapes
 import com.appsfolder.livebridge.ui.oneui.OneUiSlider
 import com.appsfolder.livebridge.ui.oneui.OneUiSwitch
 import com.appsfolder.livebridge.ui.oneui.RecoilKind
+import com.appsfolder.livebridge.ui.oneui.oneUiCardItems
 import com.appsfolder.livebridge.ui.oneui.oneUiGlass
 import com.appsfolder.livebridge.ui.oneui.recoilClickable
+import com.appsfolder.livebridge.ui.oneui.rememberAfterPushTransition
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -782,6 +785,10 @@ fun SettingsTextFiltersScreen(
         mutableStateOf(workingMap[scope]?.template.orEmpty())
     }
     var showScopeSheet by remember { mutableStateOf(false) }
+    val afterTransition = rememberAfterPushTransition()
+    LaunchedEffect(afterTransition) {
+        if (afterTransition) viewModel.ensureInstalledAppsLoaded()
+    }
 
     fun stashCurrentScope(): MutableMap<String, TextFilterRuleState> {
         val next = workingMap.toMutableMap()
@@ -871,39 +878,47 @@ fun SettingsTextFiltersScreen(
         OneUiBottomSheet(onDismiss = { showScopeSheet = false }) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val sheetMax = (maxHeight * 0.6f).coerceAtLeast(240.dp)
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = sheetMax)
-                        .verticalScroll(rememberScrollState())
-                ) {
+                Column(Modifier.fillMaxWidth()) {
                     Text(s.selectedAppsTitle, style = OneUi.type.sectionHeader, color = c.onSurface)
                     Spacer(Modifier.height(12.dp))
-                    OneUiCardGroup(containerColor = c.background) {
-                        OneUiListRow(
-                            title = s.filterAllApps,
-                            trailing = { OneUiRadioIndicator(scope == "*") },
-                            showDivider = state.installedApps.isNotEmpty(),
-                            onClick = {
-                                stashCurrentScope()
-                                scope = "*"
-                                showScopeSheet = false
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = sheetMax)
+                    ) {
+                        val scopeItems: List<com.appsfolder.livebridge.data.InstalledAppInfo?> =
+                            listOf<com.appsfolder.livebridge.data.InstalledAppInfo?>(null) + state.installedApps
+                        oneUiCardItems(
+                            items = scopeItems,
+                            key = { _, app -> app?.packageName ?: "__all_apps__" },
+                            containerColor = c.background
+                        ) { _, app, isLast ->
+                            if (app == null) {
+                                OneUiListRow(
+                                    title = s.filterAllApps,
+                                    trailing = { OneUiRadioIndicator(scope == "*") },
+                                    showDivider = !isLast,
+                                    onClick = {
+                                        stashCurrentScope()
+                                        scope = "*"
+                                        showScopeSheet = false
+                                    }
+                                )
+                            } else {
+                                val selected = scope.equals(app.packageName, ignoreCase = true)
+                                OneUiListRow(
+                                    title = app.label,
+                                    summary = app.packageName,
+                                    leadingSlot = { OneUiAppAvatar(app, app.label, size = 32.dp) },
+                                    trailing = { OneUiRadioIndicator(selected) },
+                                    showDivider = !isLast,
+                                    onClick = {
+                                        stashCurrentScope()
+                                        scope = app.packageName
+                                        showScopeSheet = false
+                                    }
+                                )
                             }
-                        )
-                        state.installedApps.forEachIndexed { idx, app ->
-                            val selected = scope.equals(app.packageName, ignoreCase = true)
-                            OneUiListRow(
-                                title = app.label,
-                                summary = app.packageName,
-                                leadingSlot = { OneUiAppAvatar(app, app.label, size = 32.dp) },
-                                trailing = { OneUiRadioIndicator(selected) },
-                                showDivider = idx != state.installedApps.lastIndex,
-                                onClick = {
-                                    stashCurrentScope()
-                                    scope = app.packageName
-                                    showScopeSheet = false
-                                }
-                            )
                         }
                     }
                 }
@@ -922,16 +937,26 @@ fun SettingsSourceChannelsScreen(
     val c = OneUi.colors
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val afterTransition = rememberAfterPushTransition()
+    var channelsRequested by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        viewModel.loadSourceChannels()
+    LaunchedEffect(afterTransition) {
+        if (afterTransition) {
+            viewModel.loadSourceChannels()
+            channelsRequested = true
+        }
     }
 
-    val filtered = remember(state.sourceChannels, query) {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) state.sourceChannels else {
-            state.sourceChannels.filter {
-                "${it.appLabel} ${it.packageName} ${it.name} ${it.channelId}".lowercase().contains(q)
+    val channelsReady = afterTransition && channelsRequested && !state.isSourceChannelsLoading
+    val filtered = remember(channelsReady, state.sourceChannels, query) {
+        if (!channelsReady) {
+            emptyList()
+        } else {
+            val q = query.trim().lowercase()
+            if (q.isEmpty()) state.sourceChannels else {
+                state.sourceChannels.filter {
+                    "${it.appLabel} ${it.packageName} ${it.name} ${it.channelId}".lowercase().contains(q)
+                }
             }
         }
     }
@@ -944,12 +969,12 @@ fun SettingsSourceChannelsScreen(
             OneUiAction(
                 icon = painterResource(R.drawable.oui_custom_refresh),
                 label = "Refresh",
-                enabled = !state.isSourceChannelsLoading,
+                enabled = channelsReady,
                 onClick = { viewModel.loadSourceChannels() }
             )
         ),
-        floatingBottomReservedHeight = if (state.isSourceChannelsLoading) 0.dp else 74.dp,
-        floatingBottom = if (state.isSourceChannelsLoading) null else { haze ->
+        floatingBottomReservedHeight = if (!channelsReady) 0.dp else 74.dp,
+        floatingBottom = if (!channelsReady) null else { haze ->
             OneUiExpandableSearchPill(
                 query = query,
                 onQueryChange = { query = it },
@@ -973,7 +998,7 @@ fun SettingsSourceChannelsScreen(
             )
         }
         when {
-            state.isSourceChannelsLoading -> {
+            !channelsReady -> {
                 item(key = "sc-loading") {
                     Spacer(Modifier.height(8.dp))
                     OneUiCardGroup {
@@ -1004,27 +1029,35 @@ fun SettingsSourceChannelsScreen(
                 }
             }
             else -> {
-                item(key = "sc-list") {
+                item(key = "sc-list-spacer") {
                     Spacer(Modifier.height(8.dp))
-                    OneUiCardGroup {
-                        filtered.forEachIndexed { idx, ch ->
-                            val app = state.installedAppsByPackage[ch.packageName.lowercase()]
-                            OneUiListRow(
-                                title = ch.name,
-                                value = ch.appLabel,
-                                summary = "${ch.packageName} · ${ch.channelId}",
-                                leadingSlot = { OneUiAppAvatar(app, ch.appLabel, size = 36.dp) },
-                                trailing = {
-                                    OneUiSwitch(
-                                        checked = ch.enabled,
-                                        onCheckedChange = { viewModel.setSourceChannelEnabled(ch, it) }
-                                    )
-                                },
-                                showDivider = idx != filtered.lastIndex,
-                                onClick = { viewModel.setSourceChannelEnabled(ch, !ch.enabled) }
+                }
+                oneUiCardItems(
+                    items = filtered,
+                    key = { _, ch -> "sc-${ch.packageName}-${ch.channelId}" }
+                ) { _, ch, isLast ->
+                    val app = state.installedAppsByPackage[ch.packageName.lowercase()]
+                    OneUiListRow(
+                        title = ch.name,
+                        value = ch.appLabel,
+                        summary = "${ch.packageName} · ${ch.channelId}",
+                        leadingSlot = {
+                            OneUiAppAvatar(
+                                app = app,
+                                fallbackLabel = ch.appLabel,
+                                size = 36.dp,
+                                packageName = ch.packageName
                             )
-                        }
-                    }
+                        },
+                        trailing = {
+                            OneUiSwitch(
+                                checked = ch.enabled,
+                                onCheckedChange = { viewModel.setSourceChannelEnabled(ch, it) }
+                            )
+                        },
+                        showDivider = !isLast,
+                        onClick = { viewModel.setSourceChannelEnabled(ch, !ch.enabled) }
+                    )
                 }
             }
         }

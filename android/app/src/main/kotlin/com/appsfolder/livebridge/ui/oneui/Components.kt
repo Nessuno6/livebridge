@@ -1,5 +1,9 @@
 package com.appsfolder.livebridge.ui.oneui
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -26,6 +30,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -40,16 +46,21 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -61,7 +72,9 @@ import androidx.compose.ui.unit.dp
 import com.appsfolder.livebridge.R
 import com.appsfolder.livebridge.data.InstalledAppInfo
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 @Composable
 fun OneUiCardGroup(
@@ -76,6 +89,38 @@ fun OneUiCardGroup(
             .background(containerColor),
         content = content
     )
+}
+
+/**
+ * Virtualized equivalent of [OneUiCardGroup] for long lists inside a [LazyColumn].
+ * Only composes visible rows while keeping the exact 26dp One UI grouped-card corners.
+ */
+inline fun <T> LazyListScope.oneUiCardItems(
+    items: List<T>,
+    noinline key: ((index: Int, item: T) -> Any)? = null,
+    containerColor: Color? = null,
+    alpha: Float = 1f,
+    crossinline itemContent: @Composable (index: Int, item: T, isLast: Boolean) -> Unit
+) {
+    val count = items.size
+    itemsIndexed(items = items, key = key) { index, item ->
+        val bg = containerColor ?: OneUi.colors.surface
+        val shape = when {
+            count == 1 -> OneUiShapes.Card
+            index == 0 -> OneUiShapes.CardTop
+            index == count - 1 -> OneUiShapes.CardBottom
+            else -> RectangleShape
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .then(if (alpha < 1f) Modifier.alpha(alpha) else Modifier)
+                .clip(shape)
+                .background(bg)
+        ) {
+            itemContent(index, item, index == count - 1)
+        }
+    }
 }
 
 @Composable
@@ -497,17 +542,55 @@ fun OneUiExpandableSearchPill(
     }
 }
 
+private object AppIconCache {
+    private val cache = LruCache<String, ImageBitmap>(256)
+
+    fun get(packageName: String): ImageBitmap? = synchronized(cache) {
+        cache.get(packageName)
+    }
+
+    suspend fun load(context: Context, packageName: String): ImageBitmap? {
+        get(packageName)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            get(packageName)?.let { return@withContext it }
+            runCatching {
+                val drawable = context.packageManager.getApplicationIcon(packageName)
+                val sizePx = 96
+                val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
+                drawable.setBounds(0, 0, sizePx, sizePx)
+                drawable.draw(canvas)
+                bitmap.asImageBitmap()
+            }.getOrNull()?.also { decoded ->
+                synchronized(cache) {
+                    cache.put(packageName, decoded)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun OneUiAppAvatar(
     app: InstalledAppInfo?,
     fallbackLabel: String,
     size: Dp = 36.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    packageName: String? = app?.packageName
 ) {
     val c = OneUi.colors
-    if (app?.iconBitmap != null) {
+    val context = LocalContext.current
+    val resolvedPkg = packageName?.takeIf { it.isNotBlank() }
+    val preloaded = app?.iconBitmap ?: resolvedPkg?.let { AppIconCache.get(it) }
+    val bitmap by produceState(initialValue = preloaded, key1 = resolvedPkg, key2 = app?.iconBitmap) {
+        if (value == null && resolvedPkg != null) {
+            value = AppIconCache.load(context.applicationContext, resolvedPkg)
+        }
+    }
+
+    if (bitmap != null) {
         Image(
-            bitmap = app.iconBitmap,
+            bitmap = bitmap!!,
             contentDescription = null,
             modifier = modifier
                 .size(size)

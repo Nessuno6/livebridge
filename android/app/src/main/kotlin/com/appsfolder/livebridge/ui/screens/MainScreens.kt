@@ -280,7 +280,12 @@ fun HomeTabScreen(
                                 title = entry.appLabel,
                                 summary = entry.title.ifBlank { entry.text },
                                 leadingSlot = {
-                                    OneUiAppAvatar(app = app, fallbackLabel = entry.appLabel, size = 36.dp)
+                                    OneUiAppAvatar(
+                                        app = app,
+                                        fallbackLabel = entry.appLabel,
+                                        size = 36.dp,
+                                        packageName = entry.packageName
+                                    )
                                 },
                                 trailing = {
                                     Text(
@@ -377,7 +382,12 @@ private fun ConversionLogEntrySheet(
                     .verticalScroll(rememberScrollState())
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OneUiAppAvatar(app = app, fallbackLabel = entry.appLabel, size = 42.dp)
+                    OneUiAppAvatar(
+                        app = app,
+                        fallbackLabel = entry.appLabel,
+                        size = 42.dp,
+                        packageName = entry.packageName
+                    )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(strings.conversionLogFrom(entry.appLabel), style = OneUi.type.sectionHeader, color = c.onSurface)

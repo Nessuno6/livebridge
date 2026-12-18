@@ -42,8 +42,8 @@ android {
         applicationId = "com.locnall.KimGiSa"
         minSdk = 36
         targetSdk = 36
-        versionCode = 2075
-        versionName = "2.3.3"
+        versionCode = 2076
+        versionName = "2.3.4"
     }
 
     signingConfigs {

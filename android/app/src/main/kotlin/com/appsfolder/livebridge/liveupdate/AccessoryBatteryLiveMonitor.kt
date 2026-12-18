@@ -411,6 +411,12 @@ object AccessoryBatteryLiveMonitor {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setOngoing(true)
+            .setLocalOnly(
+                WearOsLiveUpdatesPolicy.isLocalOnly(
+                    Build.VERSION.SDK_INT,
+                    ConverterPrefs(context).getWearOsLiveUpdatesEnabled()
+                )
+            )
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setColor(accentColor)

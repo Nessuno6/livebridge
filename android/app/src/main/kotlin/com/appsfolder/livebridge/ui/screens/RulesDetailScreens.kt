@@ -1,9 +1,8 @@
 package com.appsfolder.livebridge.ui.screens
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +25,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -66,7 +66,9 @@ import com.appsfolder.livebridge.ui.oneui.OneUiSectionLabel
 import com.appsfolder.livebridge.ui.oneui.OneUiSlider
 import com.appsfolder.livebridge.ui.oneui.OneUiSwitch
 import com.appsfolder.livebridge.ui.oneui.OneUiTextButton
+import com.appsfolder.livebridge.ui.oneui.oneUiCardItems
 import com.appsfolder.livebridge.ui.oneui.oneUiGlass
+import com.appsfolder.livebridge.ui.oneui.rememberAfterPushTransition
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -131,8 +133,9 @@ private fun LazyListScope.conversionModeSection(
 private fun LazyListScope.installedAppsToggleSection(
     state: LiveBridgeUiState,
     selectedPackages: Set<String>,
+    visibleApps: List<InstalledAppInfo>,
+    isReady: Boolean,
     showSystemApps: Boolean,
-    searchQuery: String,
     enabled: Boolean = true,
     onToggleShowSystem: () -> Unit,
     onTogglePackage: (String, Boolean) -> Unit
@@ -159,7 +162,7 @@ private fun LazyListScope.installedAppsToggleSection(
         }
     }
 
-    if (state.isAppsLoading) {
+    if (!isReady) {
         item(key = "apps-loading") {
             val c = OneUi.colors
             OneUiCardGroup {
@@ -180,52 +183,49 @@ private fun LazyListScope.installedAppsToggleSection(
                 }
             }
         }
+    } else if (visibleApps.isEmpty()) {
+        item(key = "apps-empty") {
+            val c = OneUi.colors
+            OneUiCardGroup {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (state.installedApps.isEmpty()) s.appsLoadFailed else s.searchNoResults,
+                        style = OneUi.type.body,
+                        color = c.onSurfaceVariant
+                    )
+                }
+            }
+        }
     } else {
-        val visible = filterAndSortApps(state.installedApps, selectedPackages, showSystemApps, searchQuery)
-        if (visible.isEmpty()) {
-            item(key = "apps-empty") {
-                val c = OneUi.colors
-                OneUiCardGroup {
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (state.installedApps.isEmpty()) s.appsLoadFailed else s.searchNoResults,
-                            style = OneUi.type.body,
-                            color = c.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        } else {
-            item(key = "apps-list-card") {
-                OneUiCardGroup(Modifier.alpha(if (enabled) 1f else 0.4f)) {
-                    visible.forEachIndexed { idx, app ->
-                        val pkgLower = app.packageName.lowercase()
-                        val checked = pkgLower in selectedPackages
-                        OneUiListRow(
-                            title = app.label,
-                            summary = app.packageName,
-                            enabled = enabled,
-                            leadingSlot = {
-                                OneUiAppAvatar(app = app, fallbackLabel = app.label, size = 36.dp)
-                            },
-                            trailing = {
-                                OneUiSwitch(
-                                    checked = checked,
-                                    enabled = enabled,
-                                    onCheckedChange = { onTogglePackage(app.packageName, it) }
-                                )
-                            },
-                            showDivider = idx != visible.lastIndex,
-                            onClick = { onTogglePackage(app.packageName, !checked) }
-                        )
-                    }
-                }
-            }
+        oneUiCardItems(
+            items = visibleApps,
+            key = { _, app -> "app-toggle-${app.packageName}" },
+            alpha = if (enabled) 1f else 0.4f
+        ) { _, app, isLast ->
+            val pkgLower = app.packageName.lowercase()
+            val checked = pkgLower in selectedPackages
+            OneUiListRow(
+                title = app.label,
+                summary = app.packageName,
+                enabled = enabled,
+                leadingSlot = {
+                    OneUiAppAvatar(app = app, fallbackLabel = app.label, size = 36.dp)
+                },
+                trailing = {
+                    OneUiSwitch(
+                        checked = checked,
+                        enabled = enabled,
+                        onCheckedChange = { onTogglePackage(app.packageName, it) }
+                    )
+                },
+                showDivider = !isLast,
+                onClick = { onTogglePackage(app.packageName, !checked) }
+            )
         }
     }
 }
@@ -431,13 +431,21 @@ fun RulesProgressScreen(
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val afterTransition = rememberAfterPushTransition()
+    LaunchedEffect(afterTransition) {
+        if (afterTransition) viewModel.ensureInstalledAppsLoaded()
+    }
+    val appsReady = afterTransition && state.hasLoadedInstalledApps && !state.isAppsLoading
+    val visibleApps = remember(appsReady, state.installedApps, state.progressPackages, showSystem, query) {
+        if (!appsReady) emptyList() else filterAndSortApps(state.installedApps, state.progressPackages, showSystem, query)
+    }
 
     OneUiDetailScaffold(
         title = s.progressTitle,
         onBack = onBack,
         avoidKeyboard = true,
-        floatingBottomReservedHeight = if (state.isAppsLoading) 0.dp else 74.dp,
-        floatingBottom = if (state.isAppsLoading) null else { haze ->
+        floatingBottomReservedHeight = if (!appsReady) 0.dp else 74.dp,
+        floatingBottom = if (!appsReady) null else { haze ->
             OneUiExpandableSearchPill(
                 query = query,
                 onQueryChange = { query = it },
@@ -477,8 +485,9 @@ fun RulesProgressScreen(
         installedAppsToggleSection(
             state = state,
             selectedPackages = state.progressPackages,
+            visibleApps = visibleApps,
+            isReady = appsReady,
             showSystemApps = showSystem,
-            searchQuery = query,
             onToggleShowSystem = { showSystem = !showSystem },
             onTogglePackage = viewModel::toggleProgressPackage
         )
@@ -495,13 +504,21 @@ fun RulesOtpCodesScreen(
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val afterTransition = rememberAfterPushTransition()
+    LaunchedEffect(afterTransition) {
+        if (afterTransition) viewModel.ensureInstalledAppsLoaded()
+    }
+    val appsReady = afterTransition && state.hasLoadedInstalledApps && !state.isAppsLoading
+    val visibleApps = remember(appsReady, state.installedApps, state.otpPackages, showSystem, query) {
+        if (!appsReady) emptyList() else filterAndSortApps(state.installedApps, state.otpPackages, showSystem, query)
+    }
 
     OneUiDetailScaffold(
         title = s.otpCodesTitle,
         onBack = onBack,
         avoidKeyboard = true,
-        floatingBottomReservedHeight = if (!state.otpEnabled || state.isAppsLoading) 0.dp else 74.dp,
-        floatingBottom = if (!state.otpEnabled || state.isAppsLoading) null else { haze ->
+        floatingBottomReservedHeight = if (!state.otpEnabled || !appsReady) 0.dp else 74.dp,
+        floatingBottom = if (!state.otpEnabled || !appsReady) null else { haze ->
             OneUiExpandableSearchPill(
                 query = query,
                 onQueryChange = { query = it },
@@ -590,8 +607,9 @@ fun RulesOtpCodesScreen(
         installedAppsToggleSection(
             state = state,
             selectedPackages = state.otpPackages,
+            visibleApps = visibleApps,
+            isReady = appsReady,
             showSystemApps = showSystem,
-            searchQuery = query,
             enabled = state.otpEnabled,
             onToggleShowSystem = { showSystem = !showSystem },
             onTogglePackage = viewModel::toggleOtpPackage
@@ -609,13 +627,21 @@ fun RulesSmartConversionScreen(
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val afterTransition = rememberAfterPushTransition()
+    LaunchedEffect(afterTransition) {
+        if (afterTransition) viewModel.ensureInstalledAppsLoaded()
+    }
+    val appsReady = afterTransition && state.hasLoadedInstalledApps && !state.isAppsLoading
+    val visibleApps = remember(appsReady, state.installedApps, state.smartPackages, showSystem, query) {
+        if (!appsReady) emptyList() else filterAndSortApps(state.installedApps, state.smartPackages, showSystem, query)
+    }
 
     OneUiDetailScaffold(
         title = s.smartConversionTitle,
         onBack = onBack,
         avoidKeyboard = true,
-        floatingBottomReservedHeight = if (state.isAppsLoading) 0.dp else 74.dp,
-        floatingBottom = if (state.isAppsLoading) null else { haze ->
+        floatingBottomReservedHeight = if (!appsReady) 0.dp else 74.dp,
+        floatingBottom = if (!appsReady) null else { haze ->
             OneUiExpandableSearchPill(
                 query = query,
                 onQueryChange = { query = it },
@@ -657,8 +683,9 @@ fun RulesSmartConversionScreen(
         installedAppsToggleSection(
             state = state,
             selectedPackages = state.smartPackages,
+            visibleApps = visibleApps,
+            isReady = appsReady,
             showSystemApps = showSystem,
-            searchQuery = query,
             onToggleShowSystem = { showSystem = !showSystem },
             onTogglePackage = viewModel::toggleSmartPackage
         )
@@ -895,6 +922,15 @@ fun RulesPerAppBehaviorScreen(
     var showDefaultsSheet by remember { mutableStateOf(false) }
     var editingApp by remember { mutableStateOf<InstalledAppInfo?>(null) }
     var showOverflowSheet by remember { mutableStateOf(false) }
+    val afterTransition = rememberAfterPushTransition()
+    LaunchedEffect(afterTransition) {
+        if (afterTransition) viewModel.ensureInstalledAppsLoaded()
+    }
+    val overridesMap = state.presentationOverrides.packageOverrides
+    val appsReady = afterTransition && state.hasLoadedInstalledApps && !state.isAppsLoading
+    val visibleApps = remember(appsReady, state.installedApps, overridesMap, showSystem, query) {
+        if (!appsReady) emptyList() else filterAndSortApps(state.installedApps, overridesMap.keys, showSystem, query)
+    }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.importPresentationOverridesFromUri(uri)
@@ -911,8 +947,8 @@ fun RulesPerAppBehaviorScreen(
                 onClick = { showOverflowSheet = true }
             )
         ),
-        floatingBottomReservedHeight = if (state.isAppsLoading) 0.dp else 74.dp,
-        floatingBottom = if (state.isAppsLoading) null else { haze ->
+        floatingBottomReservedHeight = if (!appsReady) 0.dp else 74.dp,
+        floatingBottom = if (!appsReady) null else { haze ->
             OneUiExpandableSearchPill(
                 query = query,
                 onQueryChange = { query = it },
@@ -958,7 +994,7 @@ fun RulesPerAppBehaviorScreen(
                 )
             }
         }
-        if (state.isAppsLoading) {
+        if (!appsReady) {
             item(key = "per-app-loading") {
                 OneUiCardGroup {
                     Row(
@@ -974,38 +1010,33 @@ fun RulesPerAppBehaviorScreen(
                     }
                 }
             }
+        } else if (visibleApps.isEmpty()) {
+            item(key = "per-app-empty") {
+                OneUiCardGroup {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = if (state.installedApps.isEmpty()) s.appsLoadFailed else s.searchNoResults,
+                            style = OneUi.type.body,
+                            color = c.onSurfaceVariant
+                        )
+                    }
+                }
+            }
         } else {
-            val overridesMap = state.presentationOverrides.packageOverrides
-            val visible = filterAndSortApps(state.installedApps, overridesMap.keys, showSystem, query)
-            if (visible.isEmpty()) {
-                item(key = "per-app-empty") {
-                    OneUiCardGroup {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                text = if (state.installedApps.isEmpty()) s.appsLoadFailed else s.searchNoResults,
-                                style = OneUi.type.body,
-                                color = c.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            } else {
-                item(key = "per-app-list") {
-                    OneUiCardGroup {
-                        visible.forEachIndexed { idx, app ->
-                            val hasCustom = app.packageName.lowercase() in overridesMap
-                            OneUiListRow(
-                                title = app.label,
-                                value = if (hasCustom) s.customOverrideBadge else null,
-                                leadingSlot = {
-                                    OneUiAppAvatar(app = app, fallbackLabel = app.label, size = 36.dp)
-                                },
-                                showDivider = idx != visible.lastIndex,
-                                onClick = { editingApp = app }
-                            )
-                        }
-                    }
-                }
+            oneUiCardItems(
+                items = visibleApps,
+                key = { _, app -> "per-app-${app.packageName}" }
+            ) { _, app, isLast ->
+                val hasCustom = app.packageName.lowercase() in overridesMap
+                OneUiListRow(
+                    title = app.label,
+                    value = if (hasCustom) s.customOverrideBadge else null,
+                    leadingSlot = {
+                        OneUiAppAvatar(app = app, fallbackLabel = app.label, size = 36.dp)
+                    },
+                    showDivider = !isLast,
+                    onClick = { editingApp = app }
+                )
             }
         }
     }
@@ -1204,13 +1235,21 @@ fun RulesBypassScreen(
     var showSystem by rememberSaveable { mutableStateOf(false) }
     var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    val afterTransition = rememberAfterPushTransition()
+    LaunchedEffect(afterTransition) {
+        if (afterTransition) viewModel.ensureInstalledAppsLoaded()
+    }
+    val appsReady = afterTransition && state.hasLoadedInstalledApps && !state.isAppsLoading
+    val visibleApps = remember(appsReady, state.installedApps, state.bypassPackages, showSystem, query) {
+        if (!appsReady) emptyList() else filterAndSortApps(state.installedApps, state.bypassPackages, showSystem, query)
+    }
 
     OneUiDetailScaffold(
         title = s.bypassTitle,
         onBack = onBack,
         avoidKeyboard = true,
-        floatingBottomReservedHeight = if (state.isAppsLoading) 0.dp else 74.dp,
-        floatingBottom = if (state.isAppsLoading) null else { haze ->
+        floatingBottomReservedHeight = if (!appsReady) 0.dp else 74.dp,
+        floatingBottom = if (!appsReady) null else { haze ->
             OneUiExpandableSearchPill(
                 query = query,
                 onQueryChange = { query = it },
@@ -1228,8 +1267,9 @@ fun RulesBypassScreen(
         installedAppsToggleSection(
             state = state,
             selectedPackages = state.bypassPackages,
+            visibleApps = visibleApps,
+            isReady = appsReady,
             showSystemApps = showSystem,
-            searchQuery = query,
             onToggleShowSystem = { showSystem = !showSystem },
             onTogglePackage = viewModel::toggleBypassPackage
         )

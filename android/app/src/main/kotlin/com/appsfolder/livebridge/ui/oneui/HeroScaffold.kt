@@ -249,15 +249,6 @@ fun OneUiDetailScaffold(
     }
 
     BoxWithConstraints(containerModifier) {
-        val compactHeight = maxHeight < 480.dp
-        val collapse by remember {
-            derivedStateOf {
-                if (listState.firstVisibleItemIndex > 0) 1f
-                else (listState.firstVisibleItemScrollOffset / 110f).coerceIn(0f, 1f)
-            }
-        }
-        val compactTitleAlpha = if (compactHeight) 1f else collapse
-
         LazyColumn(
             state = listState,
             modifier = Modifier

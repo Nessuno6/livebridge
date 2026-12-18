@@ -35,7 +35,7 @@ data class LiveBridgeUiState(
     val notificationsGranted: Boolean = false,
     val promotedAccess: PromotedAccessState = PromotedAccessState("unknown", apiAvailable = false, settingsAvailable = false),
     val hidePromotedAccess: Boolean = false,
-    val currentVersion: String = "2.3.3",
+    val currentVersion: String = "2.3.4",
     val latestReleaseVersion: String = "",
     val latestReleaseApkUrl: String = "",
     val updateAvailable: Boolean = false,
@@ -53,7 +53,8 @@ data class LiveBridgeUiState(
     // Installed apps
     val installedApps: List<InstalledAppInfo> = emptyList(),
     val installedAppsByPackage: Map<String, InstalledAppInfo> = emptyMap(),
-    val isAppsLoading: Boolean = true,
+    val hasLoadedInstalledApps: Boolean = false,
+    val isAppsLoading: Boolean = false,
     // Rules: Progress
     val nativeProgressEnabled: Boolean = true,
     val textProgressEnabled: Boolean = true,
@@ -144,7 +145,6 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
     init {
         repo.initializeServicesOnLaunch()
         refreshAllState()
-        loadInstalledApps()
     }
 
     fun onResume() {
@@ -258,14 +258,22 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun ensureInstalledAppsLoaded() {
+        val current = _uiState.value
+        if (current.hasLoadedInstalledApps || current.isAppsLoading) return
+        loadInstalledApps(forceRefresh = false)
+    }
+
     fun loadInstalledApps(forceRefresh: Boolean = false) {
+        if (!forceRefresh && _uiState.value.isAppsLoading) return
+        _uiState.update { it.copy(isAppsLoading = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isAppsLoading = true) }
             val apps = repo.loadInstalledApps(forceRefresh)
             _uiState.update {
                 it.copy(
                     installedApps = apps,
                     installedAppsByPackage = apps.associateBy { app -> app.packageName.lowercase() },
+                    hasLoadedInstalledApps = true,
                     isAppsLoading = false
                 )
             }
@@ -697,8 +705,8 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
 
     // Source Channels
     fun loadSourceChannels() {
+        _uiState.update { it.copy(isSourceChannelsLoading = true) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isSourceChannelsLoading = true) }
             val list = repo.loadSourceChannels()
             _uiState.update { it.copy(sourceChannels = list, isSourceChannelsLoading = false) }
         }

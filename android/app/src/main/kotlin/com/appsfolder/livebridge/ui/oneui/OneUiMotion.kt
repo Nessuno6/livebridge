@@ -13,7 +13,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.TransformOrigin
+import kotlinx.coroutines.delay
 
 object OneUiEasing {
     /** sesl_interpolator_22_25_0_1 — the One UI default. */
@@ -72,3 +79,18 @@ fun oneUiPopupEnter(origin: TransformOrigin = TransformOrigin(1f, 0f)): EnterTra
 fun oneUiPopupExit(origin: TransformOrigin = TransformOrigin(1f, 0f)): ExitTransition =
     scaleOut(tween(OneUiDuration.PopupExit, easing = OneUiEasing.Exit), targetScale = 0.8f, transformOrigin = origin) +
         fadeOut(tween(OneUiDuration.PopupExit, easing = OneUiEasing.Exit))
+
+/**
+ * Returns `false` while the One UI push navigation animation is running, flipping to `true`
+ * once the transition completes so heavy app lists start loading and composing smoothly after
+ * the slide-in finishes.
+ */
+@Composable
+fun rememberAfterPushTransition(delayMs: Long = OneUiDuration.PushEnter.toLong()): Boolean {
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(delayMs)
+        ready = true
+    }
+    return ready
+}
