@@ -1964,7 +1964,35 @@ object LiveUpdateNotifier {
             builder.setChronometerCountDown(false)
         }
 
-        val preferredSmallIcon = when (appPresentationOverride.iconSource) {
+        val accessoryBatteryIconRes = if (smartRuleId == "external_device") {
+            val batteryTitle = source.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val batteryBody = collectNotificationText(source, sbn.packageName, includeRemoteViewTexts = false)
+            val batteryMatch = AccessoryBatteryPolicy.detect(
+                packageName = sbn.packageName,
+                channelId = source.channelId,
+                title = batteryTitle,
+                text = batteryBody
+            )
+            if (batteryMatch != null) {
+                val lower = "${batteryMatch.deviceName.orEmpty()} $batteryTitle $batteryBody".lowercase(Locale.ROOT)
+                when {
+                    lower.contains("buds") || lower.contains("earbud") || lower.contains("airpod") || lower.contains("auricolar") ->
+                        R.drawable.oui_systemui_ic_buds4_solid
+                    lower.contains("watch") || lower.contains("orologio") ->
+                        R.drawable.oui_list_ic_wearable
+                    lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->
+                        R.drawable.oui_list_ic_headset
+                    else -> null
+                }
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+        val accessoryBatteryIcon = accessoryBatteryIconRes?.let { IconCompat.createWithResource(context, it) }
+
+        val preferredSmallIcon = accessoryBatteryIcon ?: when (appPresentationOverride.iconSource) {
             NotificationIconSource.NOTIFICATION ->
                 navigationDrawable?.icon ?: sourceSmallIcon ?: appSmallIcon
 
