@@ -1977,7 +1977,7 @@ object LiveUpdateNotifier {
                 val lower = "${batteryMatch.deviceName.orEmpty()} $batteryTitle $batteryBody".lowercase(Locale.ROOT)
                 when {
                     lower.contains("buds") || lower.contains("earbud") || lower.contains("airpod") || lower.contains("auricolar") ->
-                        R.drawable.oui_systemui_ic_buds4_solid
+                        R.drawable.oui_systemui_ic_buds4_pair_solid
                     lower.contains("watch") || lower.contains("orologio") ->
                         R.drawable.oui_list_ic_wearable
                     lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->

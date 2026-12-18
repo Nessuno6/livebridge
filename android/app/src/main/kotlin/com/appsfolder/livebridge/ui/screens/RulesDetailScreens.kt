@@ -739,7 +739,7 @@ fun RulesNetworkConnectionsScreen(
                 OneUiListRow(
                     title = s.accessoryBatteryLiveTitle,
                     summary = s.accessoryBatteryLiveDescription,
-                    leadingIcon = painterResource(R.drawable.oui_systemui_ic_buds4_solid),
+                    leadingIcon = painterResource(R.drawable.oui_systemui_ic_buds4_pair_solid),
                     trailing = {
                         OneUiSwitch(
                             checked = state.accessoryBatteryLiveEnabled,
