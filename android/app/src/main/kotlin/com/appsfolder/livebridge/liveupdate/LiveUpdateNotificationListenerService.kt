@@ -233,6 +233,30 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
             if (currentRanking.getRanking(sbn.key, ranking)) ranking.channel?.name?.toString() else null
         } catch (_: Exception) { null }
         SourceChannelStore.observe(applicationContext, sbn.packageName, sbn.notification.channelId, channelName)
+        if (prefs.getConverterEnabled() &&
+            prefs.getAccessoryBatteryLiveEnabled() &&
+            AccessoryBatteryLiveMonitor.hasBluetoothConnectPermission(applicationContext) &&
+            sbn.packageName.equals("com.android.bluetooth", ignoreCase = true) &&
+            AccessoryBatteryPolicy.detect(
+                packageName = sbn.packageName,
+                channelId = sbn.notification.channelId,
+                title = extractLogTitle(sbn),
+                text = extractLogText(sbn.notification)
+            ) != null
+        ) {
+            // Suppress duplicate system "Battery power low" alert since Live accessory battery shows it directly.
+            runCatching {
+                if (sbn.isOngoing || !sbn.isClearable) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+                    }
+                } else {
+                    cancelNotification(sbn.key)
+                }
+            }
+            AccessoryBatteryLiveMonitor.syncNow(applicationContext)
+            return true
+        }
         val result = LiveUpdateNotifier.maybeMirror(applicationContext, prefs, sbn)
         if (!prefs.getConverterEnabled()) return false
         if (result.mirrored) {

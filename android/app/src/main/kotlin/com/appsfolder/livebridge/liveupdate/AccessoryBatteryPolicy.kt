@@ -1,6 +1,15 @@
 package com.appsfolder.livebridge.liveupdate
 
 import java.util.Locale
+import kotlin.math.abs
+
+internal data class BudsSplitBattery(
+    val left: Int?,
+    val right: Int?,
+    val cradle: Int?
+) {
+    fun effectiveMinPercent(): Int? = listOfNotNull(left, right).minOrNull()
+}
 
 internal data class AccessoryBatteryMatch(
     val percent: Int,
@@ -111,5 +120,31 @@ internal object AccessoryBatteryPolicy {
         val withoutGalaxy = withoutPossessive.replace(Regex("^galaxy\\s+", RegexOption.IGNORE_CASE), "").trim()
         val candidate = withoutGalaxy.ifBlank { withoutPossessive }.ifBlank { raw }
         return if (candidate.length <= 12) candidate else candidate.take(12).trimEnd()
+    }
+
+    fun formatBudsBatteryDisplay(
+        compactName: String,
+        split: BudsSplitBattery
+    ): Pair<String, String> {
+        val l = split.left
+        val r = split.right
+        val c = split.cradle
+        val casePart = if (c != null) " · Case $c%" else ""
+        return when {
+            l != null && r != null && abs(l - r) <= 5 -> {
+                val together = minOf(l, r)
+                "$compactName $together%" to "L $l% · R $r%$casePart"
+            }
+            l != null && r != null -> {
+                "L $l% R $r%" to "Left $l% · Right $r%$casePart"
+            }
+            l != null -> {
+                "L $l%" to "Left $l%$casePart"
+            }
+            r != null -> {
+                "R $r%" to "Right $r%$casePart"
+            }
+            else -> compactName to "Connected"
+        }
     }
 }

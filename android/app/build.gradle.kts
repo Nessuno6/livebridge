@@ -96,6 +96,8 @@ dependencies {
 
     implementation("dev.chrisbanes.haze:haze:1.6.10")
     implementation("io.github.d4viddf:hyperisland_kit:0.4.3")
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

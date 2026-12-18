@@ -740,7 +740,6 @@ fun RulesNetworkConnectionsScreen(
                     title = s.accessoryBatteryLiveTitle,
                     summary = s.accessoryBatteryLiveDescription,
                     leadingIcon = painterResource(R.drawable.oui_systemui_ic_buds4_solid),
-                    showDivider = false,
                     trailing = {
                         OneUiSwitch(
                             checked = state.accessoryBatteryLiveEnabled,
@@ -748,6 +747,23 @@ fun RulesNetworkConnectionsScreen(
                         )
                     },
                     onClick = { toggleAccessoryBattery(!state.accessoryBatteryLiveEnabled) }
+                )
+                val shizukuAvailable = com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.isShizukuAvailable()
+                val shizukuGranted = com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.hasShizukuPermission()
+                OneUiListRow(
+                    title = "Watch battery via Shizuku",
+                    value = when {
+                        shizukuGranted -> "Authorized"
+                        shizukuAvailable -> "Tap to authorize Shizuku"
+                        else -> "Shizuku not running"
+                    },
+                    summary = "Reads Galaxy Watch battery from Samsung Battery Widget via Shizuku.",
+                    leadingIcon = painterResource(R.drawable.oui_list_ic_wearable),
+                    enabled = state.accessoryBatteryLiveEnabled,
+                    showDivider = false,
+                    onClick = {
+                        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.requestShizukuPermission(context)
+                    }
                 )
             }
         }

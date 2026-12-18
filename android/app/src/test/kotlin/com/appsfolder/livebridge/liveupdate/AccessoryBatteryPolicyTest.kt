@@ -46,4 +46,35 @@ class AccessoryBatteryPolicyTest {
         )
         assertNull(update)
     }
+
+    @Test
+    fun formatsBudsLeftRightTogetherAndSingle() {
+        val together = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
+            "Buds4 Pro",
+            BudsSplitBattery(left = 84, right = 82, cradle = 90)
+        )
+        assertEquals("Buds4 Pro 82%", together.first)
+        assertEquals("L 84% · R 82% · Case 90%", together.second)
+
+        val split = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
+            "Buds4 Pro",
+            BudsSplitBattery(left = 13, right = 5, cradle = null)
+        )
+        assertEquals("L 13% R 5%", split.first)
+        assertEquals("Left 13% · Right 5%", split.second)
+
+        val leftOnly = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
+            "Buds4 Pro",
+            BudsSplitBattery(left = 40, right = null, cradle = 75)
+        )
+        assertEquals("L 40%", leftOnly.first)
+        assertEquals("Left 40% · Case 75%", leftOnly.second)
+
+        val rightOnly = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
+            "Buds4 Pro",
+            BudsSplitBattery(left = null, right = 55, cradle = null)
+        )
+        assertEquals("R 55%", rightOnly.first)
+        assertEquals("Right 55%", rightOnly.second)
+    }
 }
