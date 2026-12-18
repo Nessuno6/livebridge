@@ -2,7 +2,9 @@ package com.appsfolder.livebridge
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -64,8 +66,26 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         applyPreferredHighRefreshRate()
+        window.decorView.post { applyPreferredHighRefreshRate() }
         syncRecentsVisibility(ConverterPrefs(applicationContext).getHideFromRecentsEnabled())
         viewModel.onResume()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        applyPreferredHighRefreshRate()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyPreferredHighRefreshRate()
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyPreferredHighRefreshRate()
     }
 
     private fun applyPreferredHighRefreshRate() {
@@ -88,6 +108,8 @@ class MainActivity : ComponentActivity() {
             window.attributes = attrs
         }
         window.frameRateBoostOnTouchEnabled = true
+        window.decorView.requestedFrameRate = bestMode.refreshRate
+        findViewById<View>(android.R.id.content)?.requestedFrameRate = bestMode.refreshRate
     }
 
     private fun syncRecentsVisibility(hidden: Boolean) {

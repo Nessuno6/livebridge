@@ -52,6 +52,9 @@ class AppStrings(private val lang: String) {
     val noConversionsYet get() = t("No conversions yet", "Пока нет конвертаций", "Aún no hay conversiones", "Noch keine Umwandlungen", "Henüz dönüştürme yok", "Nenhuma conversão ainda", "변환 기록 없음", "暂无转换记录")
     val conversionLogDisabled get() = t("Conversion log is disabled", "Журнал конвертаций отключён", "El registro está desactivado", "Protokoll ist deaktiviert", "Dönüştürme günlüğü kapalı", "Registro desativado", "변환 기록이 꺼져 있습니다", "转换日志已关闭")
     val enable get() = t("Enable", "Включить", "Activar", "Aktivieren", "Etkinleştir", "Ativar", "활성화", "启用")
+    val stopLogAction get() = t("Stop", "Остановить", "Detener", "Stoppen", "Durdur", "Parar", "중지", "停止")
+    val clearLogAction get() = t("Clear", "Очистить", "Borrar", "Löschen", "Temizle", "Limpar", "지우기", "清除")
+    val conversionLogCleared get() = t("Conversion log cleared", "Журнал конвертаций очищен", "Registro borrado", "Protokoll geleert", "Dönüştürme günlüğü temizlendi", "Registro limpo", "변환 기록을 지웠습니다", "转换日志已清除")
     val loadMore get() = t("Load more", "Показать ещё", "Cargar más", "Mehr laden", "Daha fazla", "Carregar mais", "더 보기", "加载更多")
     val payloadCopied get() = t("Copied to clipboard", "Скопировано в буфер обмена", "Copiado al portapapeles", "In Zwischenablage kopiert", "Panoya kopyalandı", "Copiado", "클립보드에 복사됨", "已复制到剪贴板")
 
@@ -223,6 +226,16 @@ class AppStrings(private val lang: String) {
     val updateChecksDescription get() = t("Notify when a new release is published on Nessuno6/livebridge.", "Уведомлять о новых релизах в репозитории Nessuno6/livebridge.", "Notificar nuevas versiones en GitHub.", "Bei neuen Releases auf GitHub benachrichtigen.")
     val visitProjectPageTitle get() = t("GitHub Releases", "Страница релизов", "GitHub Releases", "GitHub Releases")
     val visitGithubTitle get() = t("Source on GitHub", "Репозиторий GitHub", "Código en GitHub", "Quellcode auf GitHub")
+    val liveNotificationsGuideRowTitle get() = t("Live notifications setup guide", "Настройка Live-уведомлений", "Guía de notificaciones en vivo", "Live-Benachrichtigungen einrichten")
+    val liveNotificationsGuideRowSubtitle get() = t("Enable Developer options & Live notifications for all apps", "Включите параметры разработчика и Live-уведомления для всех приложений", "Activa Opciones de desarrollador y Notificaciones en vivo para todas las apps", "Entwickleroptionen & Live-Benachrichtigungen für alle Apps aktivieren")
+    val liveNotificationsGuideTitle get() = t("Enable Live notifications", "Включите Live-уведомления", "Activar notificaciones en vivo", "Live-Benachrichtigungen aktivieren")
+    val liveNotificationsGuideIntro get() = t("To let LiveBridge show Live Notifications on One UI, enable these two system settings:", "Чтобы LiveBridge отображал Live-уведомления в One UI, включите два системных параметра:", "Para que LiveBridge muestre notificaciones en vivo en One UI, activa estos dos ajustes:", "Damit LiveBridge Live-Benachrichtigungen in One UI anzeigen kann, aktiviere diese zwei Einstellungen:")
+    val liveNotificationsGuideStep1Title get() = t("1. Enable Developer options", "1. Включите параметры разработчика", "1. Activa Opciones de desarrollador", "1. Entwickleroptionen aktivieren")
+    val liveNotificationsGuideStep1Body get() = t("Go to Settings → About phone → Software information and tap Build number 7 times.", "Откройте Настройки → Сведения о телефоне → Сведения о ПО и нажмите «Номер сборки» 7 раз.", "Ve a Ajustes → Acerca del teléfono → Información de software y pulsa Número de compilación 7 veces.", "Öffne Einstellungen → Telefoninfo → Softwareinformationen und tippe 7× auf Buildnummer.")
+    val liveNotificationsGuideStep2Title get() = t("2. Enable Live notifications for all apps", "2. Включите Live-уведомления для всех приложений", "2. Activa Notificaciones en vivo para todas las apps", "2. Live-Benachrichtigungen für alle Apps aktivieren")
+    val liveNotificationsGuideStep2Body get() = t("Open Settings → Developer options and turn on \"Live notifications for all apps\".", "Откройте Настройки → Параметры разработчика и включите «Live-уведомления для всех приложений».", "Abre Ajustes → Opciones de desarrollador y activa «Notificaciones en vivo para todas las apps».", "Öffne Einstellungen → Entwickleroptionen und aktiviere „Live-Benachrichtigungen für alle Apps“.")
+    val openDeveloperOptionsAction get() = t("Open settings", "Открыть настройки", "Abrir ajustes", "Einstellungen öffnen")
+    val gotItAction get() = t("Got it", "Понятно", "Entendido", "Verstanden")
     val updateCheckFailed get() = t("Could not check for updates", "Не удалось проверить обновления", "Error al buscar actualizaciones", "Update-Prüfung fehlgeschlagen")
     val linkOpenFailed get() = t("Could not open link", "Не удалось открыть ссылку", "No se pudo abrir el enlace", "Link konnte nicht geöffnet werden")
 
@@ -290,6 +303,8 @@ class AppStrings(private val lang: String) {
     val conversionLogDescription get() = t("Record recent converted notifications for inspection.", "Сохранять историю преобразованных уведомлений.", "Guarda el historial de conversiones.", "Zeichnet letzte Umwandlungen auf.")
     val logLengthTitle get() = t("Maximum log size", "Размер журнала", "Tamaño máximo del registro", "Maximale Protokollgröße")
     val logLengthDescription get() = t("Oldest records are trimmed once this limit is reached.", "Старые записи удаляются при превышении лимита.", "Los registros antiguos se eliminan al superar el límite.", "Ältere Einträge werden bei Erreichen entfernt.")
+    val clearConversionLogTitle get() = t("Clear conversion log", "Очистить журнал конвертаций", "Borrar registro de conversiones", "Umwandlungsprotokoll löschen")
+    val clearConversionLogDescription get() = t("Erase all recorded notification conversions.", "Удалить все сохранённые записи конвертаций.", "Elimina todas las conversiones guardadas.", "Alle gespeicherten Umwandlungen löschen.")
     val settingsSaveError get() = t("Could not save setting", "Не удалось сохранить настройку", "No se pudo guardar", "Speichern fehlgeschlagen")
 
     // Source channels & text filters

@@ -33,6 +33,7 @@ import com.appsfolder.livebridge.data.LiveBridgeViewModel
 import com.appsfolder.livebridge.ui.oneui.OneUi
 import com.appsfolder.livebridge.ui.oneui.OneUiAdaptiveNavRail
 import com.appsfolder.livebridge.ui.oneui.OneUiFloatingBottomBar
+import com.appsfolder.livebridge.ui.oneui.OneUiNavIconAnimation
 import com.appsfolder.livebridge.ui.oneui.OneUiNavItem
 import com.appsfolder.livebridge.ui.oneui.OneUiNavTransitions
 import com.appsfolder.livebridge.ui.oneui.OneUiToastHost
@@ -195,6 +196,14 @@ fun LiveBridgeApp(
                 .navigationBarsPadding()
                 .padding(bottom = 84.dp)
         )
+
+        if (!state.isLoading && !state.liveNotificationsGuideSeen) {
+            LiveNotificationsSetupGuideSheet(
+                strings = state.strings,
+                onOpenDeveloperOptions = { viewModel.openDeveloperOptionsSettings() },
+                onDismiss = { viewModel.markLiveNotificationsGuideSeen() }
+            )
+        }
     }
 }
 
@@ -217,15 +226,18 @@ private fun MainShellScreen(
     val navItems = listOf(
         OneUiNavItem(
             label = s.navHome,
-            icon = painterResource(R.drawable.oui_custom_home)
+            icon = painterResource(R.drawable.oui_custom_home),
+            animation = OneUiNavIconAnimation.HOME_POP
         ),
         OneUiNavItem(
             label = s.navRules,
-            icon = painterResource(R.drawable.oui_ic_note_task_shortcut_keyguard)
+            icon = painterResource(R.drawable.oui_ic_note_task_shortcut_keyguard),
+            animation = OneUiNavIconAnimation.RULES_WRITE
         ),
         OneUiNavItem(
             label = s.navSettings,
-            icon = painterResource(R.drawable.oui_tw_ic_ab_setting_mtrl)
+            icon = painterResource(R.drawable.oui_tw_ic_ab_setting_mtrl),
+            animation = OneUiNavIconAnimation.SETTINGS_ROTATE
         )
     )
 

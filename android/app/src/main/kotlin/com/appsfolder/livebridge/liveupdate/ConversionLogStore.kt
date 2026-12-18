@@ -63,6 +63,13 @@ object ConversionLogStore {
     }
 
     @Synchronized
+    fun clear(context: Context) {
+        val entries = readEntries(context)
+        entries.clear()
+        writeEntries(context, entries)
+    }
+
+    @Synchronized
     fun upsertMirroredNotification(
         context: Context,
         prefs: ConverterPrefs,

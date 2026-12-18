@@ -68,6 +68,7 @@ import com.appsfolder.livebridge.ui.oneui.OneUiSectionLabel
 import com.appsfolder.livebridge.ui.oneui.OneUiShapes
 import com.appsfolder.livebridge.ui.oneui.OneUiStatTile
 import com.appsfolder.livebridge.ui.oneui.OneUiSwitch
+import com.appsfolder.livebridge.ui.oneui.OneUiTextButton
 import com.appsfolder.livebridge.ui.oneui.RecoilKind
 import com.appsfolder.livebridge.ui.oneui.recoilClickable
 import kotlinx.coroutines.launch
@@ -201,7 +202,29 @@ fun HomeTabScreen(
 
         if (state.conversionLogEnabled) {
             item(key = "home-log-header") {
-                OneUiSectionLabel(s.recentConversions)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 8.dp, top = 14.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = s.recentConversions,
+                        style = OneUi.type.sectionLabel,
+                        color = c.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (state.conversionLogEntries.isNotEmpty()) {
+                        OneUiTextButton(
+                            text = s.clearLogAction,
+                            onClick = { viewModel.clearConversionLog() }
+                        )
+                    }
+                    OneUiTextButton(
+                        text = s.stopLogAction,
+                        onClick = { viewModel.setConversionLogEnabled(false) }
+                    )
+                }
             }
             if (state.conversionLogEntries.isEmpty() && !state.isConversionLogLoading) {
                 item(key = "home-log-empty") {
@@ -450,12 +473,12 @@ fun RulesTabScreen(
                 )
                 OneUiListRow(
                     title = s.otpCodesTitle,
-                    leadingIcon = painterResource(R.drawable.oui_pin_bouncer_confirm),
+                    leadingIcon = painterResource(R.drawable.oui_stat_sys_branded_vpn),
                     onClick = { onNavigate(Routes.RULES_OTP) }
                 )
                 OneUiListRow(
                     title = s.smartConversionTitle,
-                    leadingIcon = painterResource(R.drawable.oui_tw_ic_ai_assistant),
+                    leadingIcon = painterResource(R.drawable.oui_ic_audio_bixby),
                     onClick = { onNavigate(Routes.RULES_SMART) }
                 )
                 OneUiListRow(
@@ -465,7 +488,7 @@ fun RulesTabScreen(
                 )
                 OneUiListRow(
                     title = s.miscellaneousTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_audio_media_note),
+                    leadingIcon = painterResource(R.drawable.oui_ic_mw_divider_option_btn_rotate_3w_lr2_mtrl),
                     showDivider = false,
                     onClick = { onNavigate(Routes.RULES_MISC) }
                 )
@@ -477,7 +500,7 @@ fun RulesTabScreen(
             OneUiCardGroup {
                 OneUiListRow(
                     title = s.appPresentationSettings,
-                    leadingIcon = painterResource(R.drawable.oui_list_ic_mobile),
+                    leadingIcon = painterResource(R.drawable.oui_ic_split_view),
                     onClick = { onNavigate(Routes.RULES_PER_APP) }
                 )
                 OneUiListRow(

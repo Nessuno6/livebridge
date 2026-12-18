@@ -57,6 +57,12 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putBoolean("hide_from_recents_enabled", value).apply()
     }
 
+    fun getLiveNotificationsGuideSeen(): Boolean = prefs.getBoolean("live_notifications_guide_seen", false)
+
+    fun setLiveNotificationsGuideSeen(value: Boolean) {
+        prefs.edit().putBoolean("live_notifications_guide_seen", value).apply()
+    }
+
     fun getBlockedSourceChannelsRaw(): String = prefs.getString("blocked_source_channels", "{}") ?: "{}"
 
     fun setBlockedSourceChannelsRaw(value: String) {

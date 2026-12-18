@@ -173,6 +173,17 @@ class LiveBridgeRepository(private val appContext: Context) {
         return launchSettingsIntent(promotionSettingsIntent()) || openAppNotificationSettings()
     }
 
+    fun openDeveloperOptionsSettings(): Boolean {
+        val devEnabled = runCatching {
+            Settings.Global.getInt(appContext.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+        }.getOrDefault(false)
+        if (devEnabled && launchSettingsIntent(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))) {
+            return true
+        }
+        return launchSettingsIntent(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) ||
+            launchSettingsIntent(Intent(Settings.ACTION_SETTINGS))
+    }
+
     private fun promotionSettingsIntent(): Intent =
         Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, appContext.packageName)
@@ -387,6 +398,10 @@ class LiveBridgeRepository(private val appContext: Context) {
     suspend fun trimConversionLogToMaxBytes(maxBytes: Int) = withContext(Dispatchers.IO) {
         prefs.setConversionLogMaxBytes(maxBytes)
         ConversionLogStore.trimToPrefs(appContext, prefs)
+    }
+
+    suspend fun clearConversionLog() = withContext(Dispatchers.IO) {
+        ConversionLogStore.clear(appContext)
     }
 
     suspend fun loadSourceChannels(): List<SourceChannelItem> = withContext(Dispatchers.IO) {

@@ -117,7 +117,8 @@ data class LiveBridgeUiState(
     val textFilters: Map<String, TextFilterRuleState> = emptyMap(),
     // Settings: Bug Report
     val bugReportAutoCopy: Boolean = false,
-    val isBusyBackup: Boolean = false
+    val isBusyBackup: Boolean = false,
+    val liveNotificationsGuideSeen: Boolean = true
 ) {
     val canToggleMaster: Boolean get() = listenerEnabled && notificationsGranted
     val displayMasterRunning: Boolean get() = canToggleMaster && converterEnabled
@@ -237,7 +238,8 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 convertedVibration = prefs.getConvertedNotificationVibrationEnabled(),
                 hintsDisabled = prefs.getHintsDisabled(),
                 textFilters = textFilters,
-                bugReportAutoCopy = prefs.getBugReportAutoCopyEnabled()
+                bugReportAutoCopy = prefs.getBugReportAutoCopyEnabled(),
+                liveNotificationsGuideSeen = prefs.getLiveNotificationsGuideSeen()
             )
         }
         if (logEnabled) {
@@ -312,12 +314,37 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun markLiveNotificationsGuideSeen() {
+        repo.prefs.setLiveNotificationsGuideSeen(true)
+        _uiState.update { it.copy(liveNotificationsGuideSeen = true) }
+    }
+
+    fun openDeveloperOptionsSettings() {
+        if (!repo.openDeveloperOptionsSettings()) {
+            showToast(_uiState.value.strings.linkOpenFailed)
+        }
+    }
+
     fun setConversionLogMaxMb(mb: Int) {
         val bytes = mb.coerceIn(1, 25) * 1024 * 1024
         _uiState.update { it.copy(conversionLogMaxBytes = bytes) }
         viewModelScope.launch {
             repo.trimConversionLogToMaxBytes(bytes)
             if (_uiState.value.conversionLogEnabled) reloadConversionLog()
+        }
+    }
+
+    fun clearConversionLog() {
+        viewModelScope.launch {
+            repo.clearConversionLog()
+            _uiState.update {
+                it.copy(
+                    conversionLogEntries = emptyList(),
+                    conversionLogHasMore = false,
+                    isConversionLogLoading = false
+                )
+            }
+            showToast(_uiState.value.strings.conversionLogCleared)
         }
     }
 

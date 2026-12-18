@@ -81,6 +81,7 @@ fun SettingsUpdateScreen(
 ) {
     val s = state.strings
     val c = OneUi.colors
+    var showSetupGuide by remember { mutableStateOf(false) }
     val infinite = rememberInfiniteTransition(label = "refreshSpin")
     val spinAngle by infinite.animateFloat(
         initialValue = 0f,
@@ -186,7 +187,6 @@ fun SettingsUpdateScreen(
                 )
                 OneUiListRow(
                     title = s.visitGithubTitle,
-                    showDivider = false,
                     trailing = {
                         Icon(
                             painter = painterResource(R.drawable.oui_subscreen_notification_icon_open_app),
@@ -197,7 +197,97 @@ fun SettingsUpdateScreen(
                     },
                     onClick = { onOpenUrl(LiveBridgeConstants.PROJECT_GITHUB_URL) }
                 )
+                OneUiListRow(
+                    title = s.liveNotificationsGuideRowTitle,
+                    summary = s.liveNotificationsGuideRowSubtitle,
+                    showDivider = false,
+                    trailing = {
+                        Icon(
+                            painter = painterResource(R.drawable.oui_ic_info),
+                            contentDescription = null,
+                            tint = c.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    },
+                    onClick = { showSetupGuide = true }
+                )
             }
+        }
+    }
+
+    if (showSetupGuide) {
+        LiveNotificationsSetupGuideSheet(
+            strings = s,
+            onOpenDeveloperOptions = { viewModel.openDeveloperOptionsSettings() },
+            onDismiss = { showSetupGuide = false }
+        )
+    }
+}
+
+@Composable
+fun LiveNotificationsSetupGuideSheet(
+    strings: com.appsfolder.livebridge.data.AppStrings,
+    onOpenDeveloperOptions: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = OneUi.colors
+    OneUiBottomSheet(onDismiss = onDismiss) {
+        Text(
+            text = strings.liveNotificationsGuideTitle,
+            style = OneUi.type.sectionHeader,
+            color = c.onSurface
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = strings.liveNotificationsGuideIntro,
+            style = OneUi.type.body,
+            color = c.onSurfaceVariant
+        )
+        Spacer(Modifier.height(14.dp))
+        OneUiCardGroup(containerColor = c.background) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    text = strings.liveNotificationsGuideStep1Title,
+                    style = OneUi.type.listPrimary,
+                    color = c.onSurface
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = strings.liveNotificationsGuideStep1Body,
+                    style = OneUi.type.listSecondary,
+                    color = c.onSurfaceVariant
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = strings.liveNotificationsGuideStep2Title,
+                    style = OneUi.type.listPrimary,
+                    color = c.onSurface
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = strings.liveNotificationsGuideStep2Body,
+                    style = OneUi.type.listSecondary,
+                    color = c.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OneUiCapsuleButton(
+                text = strings.openDeveloperOptionsAction,
+                accentFilled = false,
+                modifier = Modifier.weight(1f),
+                onClick = onOpenDeveloperOptions
+            )
+            OneUiCapsuleButton(
+                text = strings.gotItAction,
+                accentFilled = true,
+                modifier = Modifier.weight(1f),
+                onClick = onDismiss
+            )
         }
     }
 }
@@ -556,6 +646,12 @@ fun SettingsAppConfigScreen(
                         onValueChangeFinished = { viewModel.setConversionLogMaxMb(snappedMb) }
                     )
                 }
+                OneUiListRow(
+                    title = s.clearConversionLogTitle,
+                    summary = s.clearConversionLogDescription,
+                    showDivider = false,
+                    onClick = { viewModel.clearConversionLog() }
+                )
             }
         }
     }
