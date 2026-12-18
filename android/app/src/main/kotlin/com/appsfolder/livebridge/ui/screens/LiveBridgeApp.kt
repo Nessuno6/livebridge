@@ -259,16 +259,6 @@ private fun MainShellScreen(
         val isWide = maxWidth >= 600.dp
         val isExpanded = maxWidth >= 840.dp
 
-        val bottomBarComposable: (@Composable (Modifier) -> Unit)? = if (isWide) null else { barMod ->
-            OneUiFloatingBottomBar(
-                items = navItems,
-                selectedIndex = selectedTab,
-                onSelect = handleTabTap,
-                hazeState = hazeState,
-                modifier = barMod
-            )
-        }
-
         Row(Modifier.fillMaxSize()) {
             if (isWide) {
                 OneUiAdaptiveNavRail(
@@ -284,7 +274,8 @@ private fun MainShellScreen(
                         state = state,
                         viewModel = viewModel,
                         listState = homeListState,
-                        bottomBar = bottomBarComposable,
+                        hazeState = hazeState,
+                        reserveBottomBarSpace = !isWide,
                         onOpenUrl = onOpenUrl,
                         onOpenPermissions = { onNavigate(Routes.SETTINGS_PERMISSIONS) },
                         onOpenUpdater = { onNavigate(Routes.SETTINGS_UPDATE) }
@@ -292,14 +283,29 @@ private fun MainShellScreen(
                     1 -> RulesTabScreen(
                         state = state,
                         listState = rulesListState,
-                        bottomBar = bottomBarComposable,
+                        hazeState = hazeState,
+                        reserveBottomBarSpace = !isWide,
                         onNavigate = onNavigate
                     )
                     else -> SettingsTabScreen(
                         state = state,
                         listState = settingsListState,
-                        bottomBar = bottomBarComposable,
+                        hazeState = hazeState,
+                        reserveBottomBarSpace = !isWide,
                         onNavigate = onNavigate
+                    )
+                }
+
+                if (!isWide) {
+                    OneUiFloatingBottomBar(
+                        items = navItems,
+                        selectedIndex = selectedTab,
+                        onSelect = handleTabTap,
+                        hazeState = hazeState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = com.appsfolder.livebridge.ui.oneui.OneUiDimens.BottomNavOffset)
                     )
                 }
             }

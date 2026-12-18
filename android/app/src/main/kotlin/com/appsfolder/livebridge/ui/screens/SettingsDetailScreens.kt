@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,51 +97,95 @@ fun SettingsUpdateScreen(
     OneUiDetailScaffold(title = s.appUpdatesTitle, onBack = onBack) {
         item(key = "update-status-card") {
             OneUiCardGroup(containerColor = if (state.updateAvailable) c.warningSurface else c.surface) {
-                Row(
+                Column(
                     Modifier
                         .fillMaxWidth()
-                        .recoilClickable(RecoilKind.Card, OneUiShapes.Card, hapticOnTap = true) {
+                        .recoilClickable(RecoilKind.Card, OneUiShapes.Card, enabled = !state.isDownloadingUpdate, hapticOnTap = true) {
                             if (state.updateAvailable) {
-                                onOpenUrl(LiveBridgeConstants.PROJECT_RELEASES_URL)
+                                viewModel.downloadAndInstallUpdate()
                             } else {
                                 viewModel.checkForUpdates()
                             }
                         }
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(18.dp)
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = when {
-                                state.updateAvailable -> s.appUpdateNewVersionTitle
-                                state.isCheckingUpdates -> s.appUpdateCheckingTitle
-                                else -> s.appUpdateAllSetTitle
-                            },
-                            style = OneUi.type.sectionHeader,
-                            color = c.onSurface
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = when {
-                                state.updateAvailable -> s.appUpdateDownloadsSubtitle
-                                state.isCheckingUpdates -> s.appUpdatePleaseWaitSubtitle
-                                else -> s.appUpdateLatestSubtitle
-                            },
-                            style = OneUi.type.body,
-                            color = c.onSurfaceVariant
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = when {
+                                    state.isDownloadingUpdate -> s.appUpdateDownloadingTitle
+                                    state.updateAvailable -> s.appUpdateNewVersionTitle
+                                    state.isCheckingUpdates -> s.appUpdateCheckingTitle
+                                    else -> s.appUpdateAllSetTitle
+                                },
+                                style = OneUi.type.sectionHeader,
+                                color = c.onSurface
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = when {
+                                    state.isDownloadingUpdate -> {
+                                        val pct = ((state.updateDownloadProgress ?: 0f) * 100f).roundToInt().coerceIn(0, 100)
+                                        "$pct%"
+                                    }
+                                    state.updateAvailable -> s.appUpdateDownloadsSubtitle
+                                    state.isCheckingUpdates -> s.appUpdatePleaseWaitSubtitle
+                                    else -> s.appUpdateLatestSubtitle
+                                },
+                                style = OneUi.type.body,
+                                color = c.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Icon(
+                            painter = painterResource(
+                                if (state.updateAvailable && !state.isCheckingUpdates) R.drawable.oui_custom_download
+                                else R.drawable.oui_custom_refresh
+                            ),
+                            contentDescription = null,
+                            tint = c.onSurface,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .graphicsLayer {
+                                    rotationZ = if (state.isCheckingUpdates) spinAngle else 0f
+                                }
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Icon(
-                        painter = painterResource(R.drawable.oui_custom_refresh),
-                        contentDescription = null,
-                        tint = c.onSurface,
-                        modifier = Modifier
-                            .size(32.dp)
-                            .graphicsLayer {
-                                rotationZ = if (state.isCheckingUpdates) spinAngle else 0f
-                            }
-                    )
+                    if (state.isDownloadingUpdate) {
+                        Spacer(Modifier.height(14.dp))
+                        val progress = state.updateDownloadProgress
+                        if (progress != null && progress > 0f) {
+                            LinearProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(CircleShape),
+                                color = c.accent,
+                                trackColor = c.surfaceContainer
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(CircleShape),
+                                color = c.accent,
+                                trackColor = c.surfaceContainer
+                            )
+                        }
+                    } else if (state.updateAvailable) {
+                        Spacer(Modifier.height(14.dp))
+                        OneUiCapsuleButton(
+                            text = s.downloadAndInstallAction,
+                            accentFilled = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.downloadAndInstallUpdate() }
+                        )
+                    }
                 }
             }
         }

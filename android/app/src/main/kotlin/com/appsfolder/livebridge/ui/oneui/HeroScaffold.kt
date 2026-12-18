@@ -57,6 +57,7 @@ fun OneUiHeroScaffold(
     hazeState: HazeState = remember { HazeState() },
     listState: LazyListState = rememberLazyListState(),
     bottomBar: (@Composable (Modifier) -> Unit)? = null,
+    reserveBottomBarSpace: Boolean = bottomBar != null,
     content: LazyListScope.() -> Unit,
 ) {
     val c = OneUi.colors
@@ -80,7 +81,8 @@ fun OneUiHeroScaffold(
         }
         val showGoTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 5 } }
         val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val bottomClear = if (bottomBar != null) {
+        val hasBottomBar = bottomBar != null || reserveBottomBarSpace
+        val bottomClear = if (hasBottomBar) {
             OneUiDimens.BottomNavHeight + OneUiDimens.BottomNavOffset + 20.dp
         } else {
             28.dp
@@ -179,7 +181,7 @@ fun OneUiHeroScaffold(
         }
 
         OneUiTopEdgeVeil(hazeState, Modifier.align(Alignment.TopCenter))
-        if (bottomBar != null) {
+        if (hasBottomBar) {
             OneUiBottomEdgeVeil(hazeState, Modifier.align(Alignment.BottomCenter))
         }
 
@@ -208,6 +210,8 @@ fun OneUiHeroScaffold(
             Spacer(Modifier.height(8.dp))
             if (bottomBar != null) {
                 bottomBar(Modifier.padding(bottom = OneUiDimens.BottomNavOffset))
+            } else if (reserveBottomBarSpace) {
+                Spacer(Modifier.height(OneUiDimens.BottomNavHeight + OneUiDimens.BottomNavOffset))
             }
         }
     }

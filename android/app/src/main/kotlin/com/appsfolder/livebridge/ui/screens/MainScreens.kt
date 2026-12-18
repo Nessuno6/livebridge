@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -71,6 +72,7 @@ import com.appsfolder.livebridge.ui.oneui.OneUiSwitch
 import com.appsfolder.livebridge.ui.oneui.OneUiTextButton
 import com.appsfolder.livebridge.ui.oneui.RecoilKind
 import com.appsfolder.livebridge.ui.oneui.recoilClickable
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -82,7 +84,8 @@ fun HomeTabScreen(
     state: LiveBridgeUiState,
     viewModel: LiveBridgeViewModel,
     listState: LazyListState,
-    bottomBar: (@Composable (Modifier) -> Unit)?,
+    hazeState: HazeState,
+    reserveBottomBarSpace: Boolean,
     onOpenUrl: (String) -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenUpdater: () -> Unit,
@@ -93,10 +96,12 @@ fun HomeTabScreen(
     val view = LocalView.current
     val hapticsEnabled = LocalOneUiHapticsEnabled.current
     val wobbleOffset = remember { Animatable(0f) }
+    val logFadeAlpha = remember { Animatable(1f) }
+    var isClearingLog by remember { mutableStateOf(false) }
     var selectedLogEntry by remember { mutableStateOf<ConversionLogItem?>(null) }
 
     val displayVersion = state.currentVersion.trim().let {
-        if (it.isEmpty()) "v2.3.0" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+        if (it.isEmpty()) "v2.3.2" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
     }
     val displayLatestVersion = state.latestReleaseVersion.trim().let {
         if (it.isEmpty()) "" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
@@ -105,8 +110,9 @@ fun HomeTabScreen(
     OneUiHeroScaffold(
         title = s.heroTitle,
         subtitle = if (state.displayMasterRunning) s.statusRunning else s.statusDisabled,
+        hazeState = hazeState,
         listState = listState,
-        bottomBar = bottomBar,
+        reserveBottomBarSpace = reserveBottomBarSpace,
     ) {
         item(key = "home-master-card") {
             OneUiCardGroup {
@@ -217,7 +223,20 @@ fun HomeTabScreen(
                     if (state.conversionLogEntries.isNotEmpty()) {
                         OneUiTextButton(
                             text = s.clearLogAction,
-                            onClick = { viewModel.clearConversionLog() }
+                            onClick = {
+                                if (!isClearingLog) {
+                                    isClearingLog = true
+                                    scope.launch {
+                                        logFadeAlpha.animateTo(
+                                            0f,
+                                            tween(OneUiDuration.Dialog, easing = OneUiEasing.Exit)
+                                        )
+                                        viewModel.clearConversionLog()
+                                        logFadeAlpha.snapTo(1f)
+                                        isClearingLog = false
+                                    }
+                                }
+                            }
                         )
                     }
                     OneUiTextButton(
@@ -246,7 +265,14 @@ fun HomeTabScreen(
             } else {
                 item(key = "home-log-card") {
                     val timeFormat = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
-                    OneUiCardGroup {
+                    OneUiCardGroup(
+                        modifier = Modifier.graphicsLayer {
+                            alpha = logFadeAlpha.value
+                            val sScale = 0.96f + 0.04f * logFadeAlpha.value
+                            scaleX = sScale
+                            scaleY = sScale
+                        }
+                    ) {
                         state.conversionLogEntries.forEachIndexed { index, entry ->
                             val app = state.installedAppsByPackage[entry.packageName.lowercase()]
                             val isLast = index == state.conversionLogEntries.lastIndex
@@ -272,7 +298,12 @@ fun HomeTabScreen(
                 if (state.conversionLogHasMore) {
                     item(key = "home-log-more") {
                         Spacer(Modifier.height(12.dp))
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer { alpha = logFadeAlpha.value },
+                            contentAlignment = Alignment.Center
+                        ) {
                             OneUiCapsuleButton(
                                 text = s.loadMore,
                                 enabled = !state.isConversionLogLoading,
@@ -411,7 +442,8 @@ private fun ConversionLogEntrySheet(
 fun RulesTabScreen(
     state: LiveBridgeUiState,
     listState: LazyListState,
-    bottomBar: (@Composable (Modifier) -> Unit)?,
+    hazeState: HazeState,
+    reserveBottomBarSpace: Boolean,
     onNavigate: (String) -> Unit,
 ) {
     val s = state.strings
@@ -419,8 +451,9 @@ fun RulesTabScreen(
 
     OneUiHeroScaffold(
         title = s.redesignRulesTitle,
+        hazeState = hazeState,
         listState = listState,
-        bottomBar = bottomBar,
+        reserveBottomBarSpace = reserveBottomBarSpace,
     ) {
         item(key = "rules-dictionary-card") {
             OneUiCardGroup {
@@ -478,7 +511,8 @@ fun RulesTabScreen(
                 )
                 OneUiListRow(
                     title = s.smartConversionTitle,
-                    leadingIcon = painterResource(R.drawable.oui_ic_audio_bixby),
+                    leadingIcon = painterResource(R.drawable.oui_custom_galaxy_ai),
+                    leadingIconUntinted = true,
                     onClick = { onNavigate(Routes.RULES_SMART) }
                 )
                 OneUiListRow(
@@ -519,13 +553,14 @@ fun RulesTabScreen(
 fun SettingsTabScreen(
     state: LiveBridgeUiState,
     listState: LazyListState,
-    bottomBar: (@Composable (Modifier) -> Unit)?,
+    hazeState: HazeState,
+    reserveBottomBarSpace: Boolean,
     onNavigate: (String) -> Unit,
 ) {
     val s = state.strings
     val c = OneUi.colors
     val displayVersion = state.currentVersion.trim().let {
-        if (it.isEmpty()) "v2.3.0" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+        if (it.isEmpty()) "v2.3.2" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
     }
     val displayLatest = state.latestReleaseVersion.trim().let {
         if (it.isEmpty()) "" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
@@ -533,8 +568,9 @@ fun SettingsTabScreen(
 
     OneUiHeroScaffold(
         title = s.settingsTitle,
+        hazeState = hazeState,
         listState = listState,
-        bottomBar = bottomBar,
+        reserveBottomBarSpace = reserveBottomBarSpace,
     ) {
         item(key = "settings-updater-card") {
             OneUiCardGroup(containerColor = if (state.updateAvailable) c.warningSurface else c.surface) {

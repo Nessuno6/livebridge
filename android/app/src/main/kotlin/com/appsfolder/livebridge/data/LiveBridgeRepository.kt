@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.appsfolder.livebridge.R
 import com.appsfolder.livebridge.liveupdate.AppPresentationOverride
@@ -51,6 +52,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
@@ -562,16 +565,138 @@ class LiveBridgeRepository(private val appContext: Context) {
                 val name = data.optString("name").trim()
                 val version = tag.ifEmpty { name }
                 if (version.isEmpty()) return@withContext null
+                val assets = data.optJSONArray("assets")
+                var apkUrl = ""
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val assetName = asset.optString("name").lowercase(Locale.ROOT)
+                        val downloadUrl = asset.optString("browser_download_url").trim()
+                        if (assetName.endsWith(".apk") && downloadUrl.isNotEmpty()) {
+                            apkUrl = downloadUrl
+                            break
+                        }
+                    }
+                }
                 GithubReleaseInfo(
                     version = version,
-                    htmlUrl = LiveBridgeConstants.PROJECT_RELEASES_URL,
-                    body = formatReleaseNotes(data.optString("body"))
+                    htmlUrl = data.optString("html_url").trim().ifEmpty { LiveBridgeConstants.PROJECT_RELEASES_URL },
+                    body = formatReleaseNotes(data.optString("body")),
+                    apkDownloadUrl = apkUrl
                 )
             } catch (error: Throwable) {
                 Log.w(TAG, "Release check failed", error)
                 null
             }
         }
+
+    suspend fun downloadReleaseApk(
+        downloadUrl: String,
+        currentVersion: String,
+        onProgress: (Float) -> Unit
+    ): File? = withContext(Dispatchers.IO) {
+        if (downloadUrl.isBlank()) return@withContext null
+        try {
+            var currentUrl = downloadUrl
+            var conn: HttpURLConnection? = null
+            var redirects = 0
+            while (redirects < 6) {
+                val next = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = false
+                    setRequestProperty("Accept", "application/octet-stream")
+                    setRequestProperty(
+                        "User-Agent",
+                        if (currentVersion.isNotBlank()) "LiveBridge/$currentVersion" else "LiveBridge/updater"
+                    )
+                }
+                val code = next.responseCode
+                if (code in 300..399) {
+                    val location = next.getHeaderField("Location")?.trim().orEmpty()
+                    next.disconnect()
+                    if (location.isEmpty()) return@withContext null
+                    currentUrl = URL(URL(currentUrl), location).toString()
+                    redirects++
+                } else {
+                    conn = next
+                    break
+                }
+            }
+            val activeConn = conn ?: return@withContext null
+            try {
+                if (activeConn.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
+                val totalBytes = activeConn.contentLengthLong
+                val updatesDir = File(appContext.cacheDir, "updates").apply { mkdirs() }
+                val targetFile = File(updatesDir, "livebridge-update.apk")
+                val tmpFile = File(updatesDir, "livebridge-update.apk.part")
+                activeConn.inputStream.use { input ->
+                    FileOutputStream(tmpFile).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        var downloaded = 0L
+                        var lastReported = -1f
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read <= 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0L) {
+                                val progress = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+                                if (progress - lastReported >= 0.02f || progress >= 1f) {
+                                    lastReported = progress
+                                    onProgress(progress)
+                                }
+                            }
+                        }
+                        output.flush()
+                    }
+                }
+                if (targetFile.exists()) targetFile.delete()
+                if (!tmpFile.renameTo(targetFile)) {
+                    tmpFile.copyTo(targetFile, overwrite = true)
+                    tmpFile.delete()
+                }
+                onProgress(1f)
+                targetFile
+            } finally {
+                activeConn.disconnect()
+            }
+        } catch (error: Throwable) {
+            Log.e(TAG, "Failed to download release APK", error)
+            null
+        }
+    }
+
+    fun installDownloadedApk(apkFile: File): ApkInstallResult {
+        if (!apkFile.exists()) return ApkInstallResult.FAILED
+        if (!appContext.packageManager.canRequestPackageInstalls()) {
+            val permIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${appContext.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            runCatching { appContext.startActivity(permIntent) }
+            return ApkInstallResult.NEEDS_PERMISSION
+        }
+        return try {
+            val apkUri = FileProvider.getUriForFile(
+                appContext,
+                "${appContext.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            appContext.startActivity(installIntent)
+            ApkInstallResult.LAUNCHED
+        } catch (error: Throwable) {
+            Log.e(TAG, "Failed to launch APK installer", error)
+            ApkInstallResult.FAILED
+        }
+    }
 
     fun formatReleaseNotes(raw: String): String {
         val normalized = raw

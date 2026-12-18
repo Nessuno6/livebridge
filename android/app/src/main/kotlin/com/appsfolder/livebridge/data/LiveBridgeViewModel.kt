@@ -35,11 +35,14 @@ data class LiveBridgeUiState(
     val notificationsGranted: Boolean = false,
     val promotedAccess: PromotedAccessState = PromotedAccessState("unknown", apiAvailable = false, settingsAvailable = false),
     val hidePromotedAccess: Boolean = false,
-    val currentVersion: String = "2.3.0",
+    val currentVersion: String = "2.3.2",
     val latestReleaseVersion: String = "",
+    val latestReleaseApkUrl: String = "",
     val updateAvailable: Boolean = false,
     val updateChecksEnabled: Boolean = true,
     val isCheckingUpdates: Boolean = false,
+    val isDownloadingUpdate: Boolean = false,
+    val updateDownloadProgress: Float? = null,
     val releaseNotes: String = "",
     // Home conversion log
     val conversionLogEnabled: Boolean = false,
@@ -776,8 +779,49 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                     isCheckingUpdates = false,
                     updateAvailable = hasUpdate,
                     latestReleaseVersion = if (hasUpdate) latest.version else "",
+                    latestReleaseApkUrl = if (hasUpdate) latest.apkDownloadUrl else "",
                     releaseNotes = if (hasUpdate) latest.body else ""
                 )
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val currentState = _uiState.value
+        if (currentState.isDownloadingUpdate) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isDownloadingUpdate = true, updateDownloadProgress = 0f) }
+            var apkUrl = _uiState.value.latestReleaseApkUrl
+            if (apkUrl.isBlank()) {
+                val latest = repo.fetchLatestGithubRelease(_uiState.value.currentVersion)
+                if (latest != null) {
+                    apkUrl = latest.apkDownloadUrl
+                    _uiState.update {
+                        it.copy(
+                            latestReleaseApkUrl = apkUrl,
+                            latestReleaseVersion = latest.version.ifBlank { it.latestReleaseVersion },
+                            releaseNotes = latest.body.ifBlank { it.releaseNotes }
+                        )
+                    }
+                }
+            }
+            if (apkUrl.isBlank()) {
+                _uiState.update { it.copy(isDownloadingUpdate = false, updateDownloadProgress = null) }
+                showToast(_uiState.value.strings.appUpdateDownloadFailed)
+                return@launch
+            }
+            val apkFile = repo.downloadReleaseApk(apkUrl, _uiState.value.currentVersion) { progress ->
+                _uiState.update { it.copy(updateDownloadProgress = progress) }
+            }
+            _uiState.update { it.copy(isDownloadingUpdate = false, updateDownloadProgress = null) }
+            if (apkFile == null) {
+                showToast(_uiState.value.strings.appUpdateDownloadFailed)
+                return@launch
+            }
+            when (repo.installDownloadedApk(apkFile)) {
+                ApkInstallResult.LAUNCHED -> Unit
+                ApkInstallResult.NEEDS_PERMISSION -> showToast(_uiState.value.strings.appUpdateInstallPermissionNeeded)
+                ApkInstallResult.FAILED -> showToast(_uiState.value.strings.appUpdateDownloadFailed)
             }
         }
     }

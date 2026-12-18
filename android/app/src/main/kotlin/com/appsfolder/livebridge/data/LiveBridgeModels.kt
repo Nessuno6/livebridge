@@ -51,8 +51,15 @@ data class PromotedAccessState(
 data class GithubReleaseInfo(
     val version: String,
     val htmlUrl: String,
-    val body: String
+    val body: String,
+    val apkDownloadUrl: String = ""
 )
+
+enum class ApkInstallResult {
+    LAUNCHED,
+    NEEDS_PERMISSION,
+    FAILED
+}
 
 data class DictionaryLanguageOption(
     val id: String,
