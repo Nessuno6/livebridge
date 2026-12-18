@@ -131,8 +131,12 @@ fun SettingsUpdateScreen(
                             Text(
                                 text = when {
                                     state.isDownloadingUpdate -> {
-                                        val pct = ((state.updateDownloadProgress ?: 0f) * 100f).roundToInt().coerceIn(0, 100)
-                                        "$pct%"
+                                        if (state.updateDownloadDetail.isNotBlank()) {
+                                            state.updateDownloadDetail
+                                        } else {
+                                            val pct = ((state.updateDownloadProgress ?: 0f) * 100f).roundToInt().coerceIn(0, 100)
+                                            "$pct%"
+                                        }
                                     }
                                     state.updateAvailable -> s.appUpdateDownloadsSubtitle
                                     state.isCheckingUpdates -> s.appUpdatePleaseWaitSubtitle

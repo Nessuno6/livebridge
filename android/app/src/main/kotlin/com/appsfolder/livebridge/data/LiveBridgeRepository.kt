@@ -47,6 +47,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -72,6 +74,15 @@ data class PresentationOverridesUiState(
     val defaultOverride: PresentationOverrideUi = PresentationOverrideUi(),
     val packageOverrides: Map<String, PresentationOverrideUi> = emptyMap()
 )
+
+data class ApkDownloadProgress(
+    val downloadedBytes: Long,
+    val totalBytes: Long,
+    val bytesPerSecond: Long
+) {
+    val fraction: Float?
+        get() = if (totalBytes > 0L) (downloadedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else null
+}
 
 class LiveBridgeRepository(private val appContext: Context) {
     val prefs: ConverterPrefs = ConverterPrefs(appContext)
@@ -575,7 +586,7 @@ class LiveBridgeRepository(private val appContext: Context) {
     suspend fun downloadReleaseApk(
         downloadUrl: String,
         currentVersion: String,
-        onProgress: (Float) -> Unit
+        onProgress: (ApkDownloadProgress) -> Unit
     ): File? = withContext(Dispatchers.IO) {
         if (downloadUrl.isBlank()) return@withContext null
         try {
@@ -588,6 +599,7 @@ class LiveBridgeRepository(private val appContext: Context) {
                     readTimeout = 30_000
                     instanceFollowRedirects = false
                     setRequestProperty("Accept", "application/octet-stream")
+                    setRequestProperty("Accept-Encoding", "identity")
                     setRequestProperty(
                         "User-Agent",
                         if (currentVersion.isNotBlank()) "LiveBridge/$currentVersion" else "LiveBridge/updater"
@@ -612,22 +624,30 @@ class LiveBridgeRepository(private val appContext: Context) {
                 val updatesDir = File(appContext.cacheDir, "updates").apply { mkdirs() }
                 val targetFile = File(updatesDir, "livebridge-update.apk")
                 val tmpFile = File(updatesDir, "livebridge-update.apk.part")
-                activeConn.inputStream.use { input ->
-                    FileOutputStream(tmpFile).use { output ->
-                        val buffer = ByteArray(16 * 1024)
+                val bufferSize = 128 * 1024
+                val startedAtMs = System.currentTimeMillis()
+                BufferedInputStream(activeConn.inputStream, bufferSize).use { input ->
+                    BufferedOutputStream(FileOutputStream(tmpFile), bufferSize).use { output ->
+                        val buffer = ByteArray(bufferSize)
                         var downloaded = 0L
-                        var lastReported = -1f
+                        var lastEmitMs = 0L
                         while (true) {
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
                             downloaded += read
-                            if (totalBytes > 0L) {
-                                val progress = (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                                if (progress - lastReported >= 0.02f || progress >= 1f) {
-                                    lastReported = progress
-                                    onProgress(progress)
-                                }
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitMs >= 150L || (totalBytes > 0L && downloaded >= totalBytes)) {
+                                lastEmitMs = now
+                                val elapsedMs = (now - startedAtMs).coerceAtLeast(1L)
+                                val bps = (downloaded * 1000L) / elapsedMs
+                                onProgress(
+                                    ApkDownloadProgress(
+                                        downloadedBytes = downloaded,
+                                        totalBytes = totalBytes,
+                                        bytesPerSecond = bps
+                                    )
+                                )
                             }
                         }
                         output.flush()
@@ -638,7 +658,15 @@ class LiveBridgeRepository(private val appContext: Context) {
                     tmpFile.copyTo(targetFile, overwrite = true)
                     tmpFile.delete()
                 }
-                onProgress(1f)
+                val finalSize = if (totalBytes > 0L) totalBytes else targetFile.length()
+                val elapsedMs = (System.currentTimeMillis() - startedAtMs).coerceAtLeast(1L)
+                onProgress(
+                    ApkDownloadProgress(
+                        downloadedBytes = finalSize,
+                        totalBytes = finalSize,
+                        bytesPerSecond = (finalSize * 1000L) / elapsedMs
+                    )
+                )
                 targetFile
             } finally {
                 activeConn.disconnect()

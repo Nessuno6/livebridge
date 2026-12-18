@@ -35,7 +35,7 @@ data class LiveBridgeUiState(
     val notificationsGranted: Boolean = false,
     val promotedAccess: PromotedAccessState = PromotedAccessState("unknown", apiAvailable = false, settingsAvailable = false),
     val hidePromotedAccess: Boolean = false,
-    val currentVersion: String = "2.3.4",
+    val currentVersion: String = "2.3.5",
     val latestReleaseVersion: String = "",
     val latestReleaseApkUrl: String = "",
     val updateAvailable: Boolean = false,
@@ -43,6 +43,7 @@ data class LiveBridgeUiState(
     val isCheckingUpdates: Boolean = false,
     val isDownloadingUpdate: Boolean = false,
     val updateDownloadProgress: Float? = null,
+    val updateDownloadDetail: String = "",
     val releaseNotes: String = "",
     // Home conversion log
     val conversionLogEnabled: Boolean = false,
@@ -798,7 +799,13 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
         val currentState = _uiState.value
         if (currentState.isDownloadingUpdate) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isDownloadingUpdate = true, updateDownloadProgress = 0f) }
+            _uiState.update {
+                it.copy(
+                    isDownloadingUpdate = true,
+                    updateDownloadProgress = 0f,
+                    updateDownloadDetail = ""
+                )
+            }
             var apkUrl = _uiState.value.latestReleaseApkUrl
             if (apkUrl.isBlank()) {
                 val latest = repo.fetchLatestGithubRelease(_uiState.value.currentVersion)
@@ -814,14 +821,32 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 }
             }
             if (apkUrl.isBlank()) {
-                _uiState.update { it.copy(isDownloadingUpdate = false, updateDownloadProgress = null) }
+                _uiState.update {
+                    it.copy(
+                        isDownloadingUpdate = false,
+                        updateDownloadProgress = null,
+                        updateDownloadDetail = ""
+                    )
+                }
                 showToast(_uiState.value.strings.appUpdateDownloadFailed)
                 return@launch
             }
             val apkFile = repo.downloadReleaseApk(apkUrl, _uiState.value.currentVersion) { progress ->
-                _uiState.update { it.copy(updateDownloadProgress = progress) }
+                val detail = formatDownloadProgress(progress)
+                _uiState.update {
+                    it.copy(
+                        updateDownloadProgress = progress.fraction,
+                        updateDownloadDetail = detail
+                    )
+                }
             }
-            _uiState.update { it.copy(isDownloadingUpdate = false, updateDownloadProgress = null) }
+            _uiState.update {
+                it.copy(
+                    isDownloadingUpdate = false,
+                    updateDownloadProgress = null,
+                    updateDownloadDetail = ""
+                )
+            }
             if (apkFile == null) {
                 showToast(_uiState.value.strings.appUpdateDownloadFailed)
                 return@launch
@@ -832,6 +857,25 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 ApkInstallResult.FAILED -> showToast(_uiState.value.strings.appUpdateDownloadFailed)
             }
         }
+    }
+
+    private fun formatDownloadProgress(progress: ApkDownloadProgress): String {
+        val dlMb = progress.downloadedBytes / (1024.0 * 1024.0)
+        val sizePart = if (progress.totalBytes > 0L) {
+            val totalMb = progress.totalBytes / (1024.0 * 1024.0)
+            val pct = ((progress.fraction ?: 0f) * 100f).toInt().coerceIn(0, 100)
+            String.format(java.util.Locale.US, "%d%% · %.1f / %.1f MB", pct, dlMb, totalMb)
+        } else {
+            String.format(java.util.Locale.US, "%.1f MB", dlMb)
+        }
+        val speedPart = when {
+            progress.bytesPerSecond >= 1024L * 1024L ->
+                String.format(java.util.Locale.US, " · %.1f MB/s", progress.bytesPerSecond / (1024.0 * 1024.0))
+            progress.bytesPerSecond >= 1024L ->
+                String.format(java.util.Locale.US, " · %d KB/s", progress.bytesPerSecond / 1024L)
+            else -> ""
+        }
+        return sizePart + speedPart
     }
 
     // Backup & Restore
