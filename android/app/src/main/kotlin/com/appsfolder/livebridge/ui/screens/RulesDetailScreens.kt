@@ -2,6 +2,8 @@ package com.appsfolder.livebridge.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -671,6 +673,21 @@ fun RulesNetworkConnectionsScreen(
 ) {
     val s = state.strings
     val c = OneUi.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val btPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setAccessoryBatteryLiveEnabled(true)
+        }
+    }
+    val toggleAccessoryBattery: (Boolean) -> Unit = { next ->
+        if (next && !com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.hasBluetoothConnectPermission(context)) {
+            btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            viewModel.setAccessoryBatteryLiveEnabled(next)
+        }
+    }
     val stepBytes = 8 * 1024L
     val maxSteps = 128f
     var sliderSteps by remember(state.networkSpeedThresholdBytesPerSec) {
@@ -710,7 +727,6 @@ fun RulesNetworkConnectionsScreen(
                     summary = s.ignoreDebuggingDevicesDescription,
                     leadingIcon = painterResource(R.drawable.oui_custom_code),
                     enabled = state.smartExternalDevicesEnabled,
-                    showDivider = false,
                     trailing = {
                         OneUiSwitch(
                             checked = state.ignoreDebuggingDevices,
@@ -719,6 +735,19 @@ fun RulesNetworkConnectionsScreen(
                         )
                     },
                     onClick = { viewModel.setIgnoreDebuggingDevices(!state.ignoreDebuggingDevices) }
+                )
+                OneUiListRow(
+                    title = s.accessoryBatteryLiveTitle,
+                    summary = s.accessoryBatteryLiveDescription,
+                    leadingIcon = painterResource(R.drawable.oui_systemui_ic_buds4_solid),
+                    showDivider = false,
+                    trailing = {
+                        OneUiSwitch(
+                            checked = state.accessoryBatteryLiveEnabled,
+                            onCheckedChange = toggleAccessoryBattery
+                        )
+                    },
+                    onClick = { toggleAccessoryBattery(!state.accessoryBatteryLiveEnabled) }
                 )
             }
         }

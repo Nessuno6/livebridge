@@ -622,6 +622,14 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_SMART_EXTERNAL_DEVICES_IGNORE_DEBUGGING, value).apply()
     }
 
+    fun getAccessoryBatteryLiveEnabled(): Boolean {
+        return prefs.getBoolean(KEY_ACCESSORY_BATTERY_LIVE_ENABLED, true)
+    }
+
+    fun setAccessoryBatteryLiveEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_ACCESSORY_BATTERY_LIVE_ENABLED, value).apply()
+    }
+
     fun getSmartVpnEnabled(): Boolean {
         return prefs.getBoolean(KEY_SMART_VPN_ENABLED, true)
     }
@@ -994,6 +1002,7 @@ class ConverterPrefs(context: Context) {
                 "smart_external_devices_ignore_debugging",
                 getSmartExternalDevicesIgnoreDebugging()
             )
+            .put("accessory_battery_live_enabled", getAccessoryBatteryLiveEnabled())
             .put("smart_vpn_enabled", getSmartVpnEnabled())
             .put(
                 "smart_remove_original_message_enabled",
@@ -1101,6 +1110,8 @@ class ConverterPrefs(context: Context) {
             ?.let(::setSmartExternalDevicesEnabled)
         bool(settings, "smart_external_devices_ignore_debugging")
             ?.let(::setSmartExternalDevicesIgnoreDebugging)
+        bool(settings, "accessory_battery_live_enabled")
+            ?.let(::setAccessoryBatteryLiveEnabled)
         bool(settings, "smart_vpn_enabled")?.let(::setSmartVpnEnabled)
         bool(settings, "smart_remove_original_message_enabled")
             ?.let(::setSmartRemoveOriginalMessageEnabled)
@@ -1343,6 +1354,8 @@ class ConverterPrefs(context: Context) {
         private const val KEY_SMART_EXTERNAL_DEVICES_ENABLED = "smart_external_devices_enabled"
         private const val KEY_SMART_EXTERNAL_DEVICES_IGNORE_DEBUGGING =
             "smart_external_devices_ignore_debugging"
+        private const val KEY_ACCESSORY_BATTERY_LIVE_ENABLED =
+            "accessory_battery_live_enabled"
         private const val KEY_SMART_VPN_ENABLED = "smart_vpn_enabled"
         private const val KEY_SMART_REMOVE_ORIGINAL_MESSAGE_ENABLED =
             "smart_remove_original_message_enabled"

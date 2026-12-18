@@ -73,6 +73,7 @@ data class LiveBridgeUiState(
     val smartVpnEnabled: Boolean = true,
     val smartExternalDevicesEnabled: Boolean = true,
     val ignoreDebuggingDevices: Boolean = false,
+    val accessoryBatteryLiveEnabled: Boolean = true,
     val networkSpeedEnabled: Boolean = false,
     val networkSpeedHideWhenLocked: Boolean = false,
     val networkSpeedThresholdBytesPerSec: Long = 0L,
@@ -203,6 +204,7 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 smartVpnEnabled = prefs.getSmartVpnEnabled(),
                 smartExternalDevicesEnabled = prefs.getSmartExternalDevicesEnabled(),
                 ignoreDebuggingDevices = prefs.getSmartExternalDevicesIgnoreDebugging(),
+                accessoryBatteryLiveEnabled = prefs.getAccessoryBatteryLiveEnabled(),
                 networkSpeedEnabled = prefs.getNetworkSpeedEnabled(),
                 networkSpeedHideWhenLocked = prefs.getNetworkSpeedHideWhenLocked(),
                 networkSpeedThresholdBytesPerSec = prefs.getNetworkSpeedMinThresholdBytesPerSecond(),
@@ -415,6 +417,12 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
     fun setIgnoreDebuggingDevices(v: Boolean) {
         repo.prefs.setSmartExternalDevicesIgnoreDebugging(v)
         _uiState.update { it.copy(ignoreDebuggingDevices = v) }
+    }
+
+    fun setAccessoryBatteryLiveEnabled(v: Boolean) {
+        repo.prefs.setAccessoryBatteryLiveEnabled(v)
+        _uiState.update { it.copy(accessoryBatteryLiveEnabled = v) }
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(getApplication())
     }
 
     fun setNetworkSpeedEnabled(v: Boolean) {
