@@ -2,6 +2,7 @@ package com.appsfolder.livebridge
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
@@ -14,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.appsfolder.livebridge.data.AppThemeMode
 import com.appsfolder.livebridge.data.LiveBridgeViewModel
@@ -23,12 +25,14 @@ import com.appsfolder.livebridge.ui.screens.LiveBridgeApp
 
 class MainActivity : ComponentActivity() {
     private val viewModel: LiveBridgeViewModel by viewModels()
+    private val openUpdatesSignal = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         applyPreferredHighRefreshRate()
         syncRecentsVisibility(ConverterPrefs(applicationContext).getHideFromRecentsEnabled())
+        handleNavigationIntent(intent)
 
         setContent {
             val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -58,8 +62,25 @@ class MainActivity : ComponentActivity() {
             }
 
             OneUiTheme(darkTheme = darkTheme, hapticsEnabled = state.hapticsEnabled) {
-                LiveBridgeApp(state = state, viewModel = viewModel)
+                LiveBridgeApp(
+                    state = state,
+                    viewModel = viewModel,
+                    openUpdatesSignal = openUpdatesSignal.intValue
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNavigationIntent(intent)
+    }
+
+    private fun handleNavigationIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATES, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_UPDATES)
+            openUpdatesSignal.intValue += 1
         }
     }
 
@@ -115,5 +136,9 @@ class MainActivity : ComponentActivity() {
     private fun syncRecentsVisibility(hidden: Boolean) {
         val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         manager.appTasks.firstOrNull { it.taskInfo.taskId == taskId }?.setExcludeFromRecents(hidden)
+    }
+
+    companion object {
+        const val EXTRA_OPEN_UPDATES = "extra_open_updates"
     }
 }

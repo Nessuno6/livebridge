@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +60,7 @@ import com.appsfolder.livebridge.ui.oneui.OneUiCheckIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiDetailScaffold
 import com.appsfolder.livebridge.ui.oneui.OneUiExpandableSearchPill
 import com.appsfolder.livebridge.ui.oneui.OneUiListRow
+import com.appsfolder.livebridge.ui.oneui.OneUiLoadingIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiRadioIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiSectionLabel
 import com.appsfolder.livebridge.ui.oneui.OneUiSlider
@@ -173,11 +173,7 @@ private fun LazyListScope.installedAppsToggleSection(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CircularProgressIndicator(
-                        color = c.accent,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    OneUiLoadingIndicator(size = 24.dp)
                     Spacer(Modifier.width(12.dp))
                     Text(s.loadingApps, style = OneUi.type.body, color = c.onSurfaceVariant)
                 }
@@ -263,7 +259,7 @@ fun RulesDictionaryScreen(
                     enabled = !state.isUpdatingDictionaries,
                     trailing = {
                         if (state.isUpdatingDictionaries) {
-                            CircularProgressIndicator(color = c.accent, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                            OneUiLoadingIndicator(size = 22.dp)
                         } else {
                             Icon(
                                 painter = painterResource(R.drawable.oui_custom_download),
@@ -1004,7 +1000,7 @@ fun RulesPerAppBehaviorScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                        OneUiLoadingIndicator(size = 24.dp)
                         Spacer(Modifier.width(12.dp))
                         Text(s.loadingApps, style = OneUi.type.body, color = c.onSurfaceVariant)
                     }

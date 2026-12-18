@@ -63,6 +63,7 @@ import com.appsfolder.livebridge.ui.oneui.OneUiDuration
 import com.appsfolder.livebridge.ui.oneui.OneUiEasing
 import com.appsfolder.livebridge.ui.oneui.OneUiGray
 import com.appsfolder.livebridge.ui.oneui.OneUiHaptics
+import com.appsfolder.livebridge.ui.oneui.OneUiLoadingIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiHeroScaffold
 import com.appsfolder.livebridge.ui.oneui.OneUiListRow
 import com.appsfolder.livebridge.ui.oneui.OneUiSectionLabel
@@ -245,7 +246,20 @@ fun HomeTabScreen(
                     )
                 }
             }
-            if (state.conversionLogEntries.isEmpty() && !state.isConversionLogLoading) {
+            if (state.conversionLogEntries.isEmpty() && state.isConversionLogLoading) {
+                item(key = "home-log-loading") {
+                    OneUiCardGroup {
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp, horizontal = 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            OneUiLoadingIndicator(size = 24.dp)
+                        }
+                    }
+                }
+            } else if (state.conversionLogEntries.isEmpty()) {
                 item(key = "home-log-empty") {
                     OneUiCardGroup {
                         Box(

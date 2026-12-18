@@ -71,11 +71,20 @@ object Routes {
 fun LiveBridgeApp(
     state: LiveBridgeUiState,
     viewModel: LiveBridgeViewModel,
+    openUpdatesSignal: Int = 0,
 ) {
     val navController = rememberNavController()
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var activeToast by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(openUpdatesSignal) {
+        if (openUpdatesSignal > 0 && navController.currentDestination?.route != Routes.SETTINGS_UPDATE) {
+            navController.navigate(Routes.SETTINGS_UPDATE) {
+                launchSingleTop = true
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.toasts.collect { event ->

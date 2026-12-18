@@ -227,7 +227,7 @@ class AppStrings(private val lang: String) {
     val appUpdateLogLoading get() = t("Loading release notes…", "Загрузка описания…", "Cargando notas…", "Hinweise werden geladen…")
     val appUpdateLogUnavailable get() = t("No release notes provided.", "Описание релиза отсутствует.", "Sin notas disponibles.", "Keine Hinweise verfügbar.")
     val updateChecksTitle get() = t("Automatic update checks", "Автопроверка обновлений", "Comprobar actualizaciones", "Automatische Update-Prüfung")
-    val updateChecksDescription get() = t("Notify when a new release is published on Nessuno6/livebridge.", "Уведомлять о новых релизах в репозитории Nessuno6/livebridge.", "Notificar nuevas versiones en GitHub.", "Bei neuen Releases auf GitHub benachrichtigen.")
+    val updateChecksDescription get() = t("Check on launch (every 6h) and every 12h in the background for new releases on Nessuno6/livebridge.", "Проверять при запуске (раз в 6 ч) и каждые 12 ч в фоне в репозитории Nessuno6/livebridge.", "Comprobar al abrir (cada 6 h) y cada 12 h en segundo plano en GitHub.", "Beim Start (alle 6 Std.) und alle 12 Std. im Hintergrund auf GitHub prüfen.")
     val visitProjectPageTitle get() = t("GitHub Releases", "Страница релизов", "GitHub Releases", "GitHub Releases")
     val visitGithubTitle get() = t("Source on GitHub", "Репозиторий GitHub", "Código en GitHub", "Quellcode auf GitHub")
     val liveNotificationsGuideRowTitle get() = t("Live notifications setup guide", "Настройка Live-уведомлений", "Guía de notificaciones en vivo", "Live-Benachrichtigungen einrichten")

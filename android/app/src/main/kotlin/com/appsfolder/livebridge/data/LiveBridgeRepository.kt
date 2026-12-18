@@ -34,6 +34,7 @@ import com.appsfolder.livebridge.liveupdate.KeepAliveForegroundService
 import com.appsfolder.livebridge.liveupdate.LiveBridgeTileService
 import com.appsfolder.livebridge.liveupdate.LiveParserDictionaryLoader
 import com.appsfolder.livebridge.liveupdate.LiveUpdateNotificationListenerService
+import com.appsfolder.livebridge.liveupdate.UpdateCheckScheduler
 import com.appsfolder.livebridge.liveupdate.LiveUpdateNotifier
 import com.appsfolder.livebridge.liveupdate.NativeAppStrings
 import com.appsfolder.livebridge.liveupdate.NotificationContentSource
@@ -95,8 +96,13 @@ class LiveBridgeRepository(private val appContext: Context) {
         initializeKeepAliveDefaultIfNeeded()
         syncKeepAliveForegroundService()
         syncNetworkSpeedForegroundService()
+        syncUpdateCheckSchedule(prefs.getUpdateChecksEnabled())
         runCatching { ShortcutManagerCompat.removeAllDynamicShortcuts(appContext) }
         LiveBridgeTileService.requestStateSync(appContext)
+    }
+
+    fun syncUpdateCheckSchedule(enabled: Boolean) {
+        UpdateCheckScheduler.sync(appContext, enabled)
     }
 
     fun onAppResumed() {
@@ -535,6 +541,21 @@ class LiveBridgeRepository(private val appContext: Context) {
         }
     }
 
+    suspend fun checkAndCacheLatestRelease(): GithubReleaseInfo? {
+        val currentVersion = getAppVersionName().ifBlank { "2.3.0" }
+        val latest = fetchLatestGithubRelease(currentVersion) ?: return null
+        val hasUpdate = VersionCompare.isReleaseNewer(currentVersion, latest.version)
+        prefs.setUpdateLastCheckAtMs(System.currentTimeMillis())
+        prefs.setUpdateCachedLatestVersion(if (hasUpdate) latest.version else "")
+        prefs.setUpdateCachedAvailable(hasUpdate)
+        if (hasUpdate && prefs.getUpdateLastNotifiedVersion() != latest.version) {
+            if (showUpdateAvailableNotification(latest.version, latest.htmlUrl)) {
+                prefs.setUpdateLastNotifiedVersion(latest.version)
+            }
+        }
+        return latest
+    }
+
     suspend fun fetchLatestGithubRelease(currentVersion: String): GithubReleaseInfo? =
         withContext(Dispatchers.IO) {
             try {
@@ -745,15 +766,14 @@ class LiveBridgeRepository(private val appContext: Context) {
         if (!manager.areNotificationsEnabled()) return false
         ensureUpdateNotificationChannel()
 
-        val normalizedReleaseUrl = releaseUrl.ifBlank { LiveBridgeConstants.PROJECT_RELEASES_URL }
-        val openReleaseIntent = Intent(Intent.ACTION_VIEW, Uri.parse(normalizedReleaseUrl)).apply {
-            addCategory(Intent.CATEGORY_BROWSABLE)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val openUpdaterIntent = Intent(appContext, com.appsfolder.livebridge.MainActivity::class.java).apply {
+            putExtra(com.appsfolder.livebridge.MainActivity.EXTRA_OPEN_UPDATES, true)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
         val contentIntent = PendingIntent.getActivity(
             appContext,
             UPDATE_NOTIFICATION_ID,
-            openReleaseIntent,
+            openUpdaterIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 

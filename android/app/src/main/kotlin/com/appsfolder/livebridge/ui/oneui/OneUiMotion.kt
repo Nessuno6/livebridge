@@ -32,6 +32,9 @@ object OneUiEasing {
     /** sesl_list_popup_interpolator / dialog exit. */
     val Exit: Easing = CubicBezierEasing(0.4f, 0f, 1f, 1f)
     val SineOut80: Easing = CubicBezierEasing(0.17f, 0.17f, 0.2f, 1f)
+
+    /** sesl_interpolator_33_0_67_1 — symmetric morphs (looping, progress). */
+    val SineInOut33: Easing = CubicBezierEasing(0.33f, 0f, 0.67f, 1f)
     val Overshoot: Easing = CubicBezierEasing(0.365f, 0.483f, 0f, 1.215f)
 }
 
@@ -52,6 +55,7 @@ object OneUiDuration {
     const val Default = 220
     const val Switch = 250
     const val GoToTop = 200
+    const val ProgressCycle = 720
 }
 
 object OneUiNavTransitions {

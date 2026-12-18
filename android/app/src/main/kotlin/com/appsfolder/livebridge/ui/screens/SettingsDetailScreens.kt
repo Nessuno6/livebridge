@@ -3,12 +3,6 @@ package com.appsfolder.livebridge.ui.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,9 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,10 +50,11 @@ import com.appsfolder.livebridge.ui.oneui.OneUiBottomSheet
 import com.appsfolder.livebridge.ui.oneui.OneUiCapsuleButton
 import com.appsfolder.livebridge.ui.oneui.OneUiCardGroup
 import com.appsfolder.livebridge.ui.oneui.OneUiDetailScaffold
-import com.appsfolder.livebridge.ui.oneui.OneUiDuration
 import com.appsfolder.livebridge.ui.oneui.OneUiExpandableSearchPill
 import com.appsfolder.livebridge.ui.oneui.OneUiGray
+import com.appsfolder.livebridge.ui.oneui.OneUiLinearProgressBar
 import com.appsfolder.livebridge.ui.oneui.OneUiListRow
+import com.appsfolder.livebridge.ui.oneui.OneUiLoadingIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiRadioIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiSectionLabel
 import com.appsfolder.livebridge.ui.oneui.OneUiShapes
@@ -86,16 +78,12 @@ fun SettingsUpdateScreen(
     val s = state.strings
     val c = OneUi.colors
     var showSetupGuide by remember { mutableStateOf(false) }
-    val infinite = rememberInfiniteTransition(label = "refreshSpin")
-    val spinAngle by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(OneUiDuration.PushEnter * 2, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "spin"
-    )
+
+    LaunchedEffect(state.updateAvailable) {
+        if (state.updateAvailable && (state.releaseNotes.isBlank() || state.latestReleaseApkUrl.isBlank())) {
+            viewModel.checkForUpdates(showFailureToast = false)
+        }
+    }
 
     OneUiDetailScaffold(title = s.appUpdatesTitle, onBack = onBack) {
         item(key = "update-status-card") {
@@ -147,43 +135,26 @@ fun SettingsUpdateScreen(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Icon(
-                            painter = painterResource(
-                                if (state.updateAvailable && !state.isCheckingUpdates) R.drawable.oui_custom_download
-                                else R.drawable.oui_custom_refresh
-                            ),
-                            contentDescription = null,
-                            tint = c.onSurface,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .graphicsLayer {
-                                    rotationZ = if (state.isCheckingUpdates) spinAngle else 0f
-                                }
-                        )
+                        if (state.isCheckingUpdates) {
+                            OneUiLoadingIndicator(size = 28.dp)
+                        } else {
+                            Icon(
+                                painter = painterResource(
+                                    if (state.updateAvailable) R.drawable.oui_custom_download
+                                    else R.drawable.oui_custom_refresh
+                                ),
+                                contentDescription = null,
+                                tint = c.onSurface,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
                     }
                     if (state.isDownloadingUpdate) {
                         Spacer(Modifier.height(14.dp))
-                        val progress = state.updateDownloadProgress
-                        if (progress != null && progress > 0f) {
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(CircleShape),
-                                color = c.accent,
-                                trackColor = c.surfaceContainer
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(CircleShape),
-                                color = c.accent,
-                                trackColor = c.surfaceContainer
-                            )
-                        }
+                        OneUiLinearProgressBar(
+                            progress = state.updateDownloadProgress,
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     } else if (state.updateAvailable) {
                         Spacer(Modifier.height(14.dp))
                         OneUiCapsuleButton(
@@ -1011,7 +982,7 @@ fun SettingsSourceChannelsScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularProgressIndicator(color = c.accent, strokeWidth = 2.5.dp, modifier = Modifier.size(22.dp))
+                            OneUiLoadingIndicator(size = 24.dp)
                             Spacer(Modifier.width(12.dp))
                             Text(s.loadingApps, style = OneUi.type.body, color = c.onSurfaceVariant)
                         }

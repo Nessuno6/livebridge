@@ -2,16 +2,23 @@ package com.appsfolder.livebridge.ui.oneui
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.graphics.Canvas as AndroidCanvas
 import android.util.LruCache
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,6 +62,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.RectangleShape
@@ -76,6 +86,9 @@ import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun OneUiCardGroup(
@@ -558,7 +571,7 @@ private object AppIconCache {
                 val drawable = context.packageManager.getApplicationIcon(packageName)
                 val sizePx = 96
                 val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bitmap)
+                val canvas = AndroidCanvas(bitmap)
                 drawable.setBounds(0, 0, sizePx, sizePx)
                 drawable.draw(canvas)
                 bitmap.asImageBitmap()
@@ -679,6 +692,129 @@ fun OneUiToastHost(
                 style = OneUi.type.body,
                 color = c.onToast,
                 textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * Samsung One UI 4-dot circular indeterminate loading indicator (`sesl_progress_circle`).
+ * Four alternating blue & green dots rotate smoothly clockwise while breathing inward and outward
+ * using Samsung's symmetric `SineInOut33` progress easing. Reads animation phase inside `Canvas`
+ * so frames only invalidate draw without triggering recomposition.
+ */
+@Composable
+fun OneUiLoadingIndicator(
+    modifier: Modifier = Modifier,
+    size: Dp = 24.dp,
+    primaryColor: Color = OneUi.colors.accent,
+    secondaryColor: Color = OneUiLightColors.positive
+) {
+    val infinite = rememberInfiniteTransition(label = "oneUiLoading")
+    val phase = infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(
+                durationMillis = OneUiDuration.ProgressCycle,
+                easing = LinearEasing
+            ),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "oneUiLoadingPhase"
+    )
+
+    Canvas(modifier = modifier.size(size)) {
+        val t = phase.value
+        val minDim = this.size.minDimension
+        val cx = this.size.width / 2f
+        val cy = this.size.height / 2f
+
+        // Opposite dots share colour, so a 180-degree half-turn loops seamlessly with continuous velocity.
+        val eased = OneUiEasing.SineInOut33.transform(t)
+        val rotationDeg = 45f + (0.22f * t + 0.78f * eased) * 180f
+
+        // Smooth C-infinity inward tuck peaking at mid-turn (t = 0.5) where angular velocity peaks.
+        val tuck = 0.5f * (1f - cos(t * 2.0 * PI).toFloat())
+        val outerOrbit = minDim * 0.34f
+        val innerOrbit = minDim * 0.215f
+        val orbitRadius = outerOrbit - (outerOrbit - innerOrbit) * tuck
+        val dotRadius = minDim * 0.138f * (1f - 0.06f * tuck)
+
+        for (i in 0 until 4) {
+            val angleRad = (rotationDeg + i * 90f) * (PI / 180.0)
+            val dx = cx + orbitRadius * cos(angleRad).toFloat()
+            val dy = cy + orbitRadius * sin(angleRad).toFloat()
+            drawCircle(
+                color = if (i % 2 == 0) primaryColor else secondaryColor,
+                radius = dotRadius,
+                center = Offset(dx, dy)
+            )
+        }
+    }
+}
+
+/**
+ * Samsung One UI 6dp rounded linear progress bar (determinate or indeterminate).
+ * Matches One UI usage/download bars without Material 3's stop-indicator dot or track gap.
+ */
+@Composable
+fun OneUiLinearProgressBar(
+    progress: Float?,
+    modifier: Modifier = Modifier,
+    color: Color = OneUi.colors.accent,
+    trackColor: Color = OneUi.colors.surfaceContainer
+) {
+    val isDeterminate = progress != null && progress > 0f
+    if (isDeterminate) {
+        val animatedProgress by animateFloatAsState(
+            targetValue = progress!!.coerceIn(0f, 1f),
+            animationSpec = tween(OneUiDuration.Short, easing = OneUiEasing.Default),
+            label = "oneUiLinearProgress"
+        )
+        Canvas(
+            modifier = modifier
+                .height(6.dp)
+                .clip(CircleShape)
+        ) {
+            val radius = CornerRadius(size.height / 2f, size.height / 2f)
+            drawRoundRect(color = trackColor, cornerRadius = radius)
+            val fillWidth = (size.width * animatedProgress).coerceAtLeast(size.height)
+            drawRoundRect(
+                color = color,
+                size = Size(fillWidth.coerceAtMost(size.width), size.height),
+                cornerRadius = radius
+            )
+        }
+    } else {
+        val infinite = rememberInfiniteTransition(label = "oneUiLinearIndeterminate")
+        val phase = infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = OneUiDuration.ProgressCycle,
+                    easing = OneUiEasing.SineInOut33
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "oneUiLinearPhase"
+        )
+        Canvas(
+            modifier = modifier
+                .height(6.dp)
+                .clip(CircleShape)
+        ) {
+            val t = phase.value
+            val radius = CornerRadius(size.height / 2f, size.height / 2f)
+            drawRoundRect(color = trackColor, cornerRadius = radius)
+            val barWidth = size.width * 0.38f
+            val startX = -barWidth + (size.width + barWidth) * t
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(startX, 0f),
+                size = Size(barWidth, size.height),
+                cornerRadius = radius
             )
         }
     }

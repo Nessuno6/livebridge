@@ -9,6 +9,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.appsfolder.livebridge.liveupdate.LiveParserDictionaryLoader
 import com.appsfolder.livebridge.liveupdate.LiveUpdateNotificationListenerService
+import com.appsfolder.livebridge.liveupdate.UpdateCheckScheduler
 import com.appsfolder.livebridge.liveupdate.LiveUpdateNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -146,11 +147,13 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
     init {
         repo.initializeServicesOnLaunch()
         refreshAllState()
+        maybeCheckForUpdatesAutomatically()
     }
 
     fun onResume() {
         repo.onAppResumed()
         refreshAllState()
+        maybeCheckForUpdatesAutomatically()
     }
 
     fun showToast(message: String) {
@@ -759,8 +762,18 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
     // Updater
     fun setUpdateChecksEnabled(enabled: Boolean) {
         repo.prefs.setUpdateChecksEnabled(enabled)
+        repo.syncUpdateCheckSchedule(enabled)
         _uiState.update { it.copy(updateChecksEnabled = enabled) }
         if (enabled) checkForUpdates(showFailureToast = false)
+    }
+
+    fun maybeCheckForUpdatesAutomatically() {
+        if (_uiState.value.isCheckingUpdates) return
+        val enabled = repo.prefs.getUpdateChecksEnabled()
+        val lastCheckAtMs = repo.prefs.getUpdateLastCheckAtMs()
+        if (UpdateCheckScheduler.shouldRunForegroundCheck(enabled, lastCheckAtMs)) {
+            checkForUpdates(showFailureToast = false)
+        }
     }
 
     fun checkForUpdates(showFailureToast: Boolean = true) {
@@ -768,21 +781,13 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingUpdates = true) }
             val current = _uiState.value.currentVersion
-            val latest = repo.fetchLatestGithubRelease(current)
+            val latest = repo.checkAndCacheLatestRelease()
             if (latest == null) {
                 _uiState.update { it.copy(isCheckingUpdates = false) }
                 if (showFailureToast) showToast(_uiState.value.strings.updateCheckFailed)
                 return@launch
             }
             val hasUpdate = VersionCompare.isReleaseNewer(current, latest.version)
-            repo.prefs.setUpdateLastCheckAtMs(System.currentTimeMillis())
-            repo.prefs.setUpdateCachedLatestVersion(if (hasUpdate) latest.version else "")
-            repo.prefs.setUpdateCachedAvailable(hasUpdate)
-            if (hasUpdate && repo.prefs.getUpdateLastNotifiedVersion() != latest.version) {
-                if (repo.showUpdateAvailableNotification(latest.version, latest.htmlUrl)) {
-                    repo.prefs.setUpdateLastNotifiedVersion(latest.version)
-                }
-            }
             _uiState.update {
                 it.copy(
                     isCheckingUpdates = false,
