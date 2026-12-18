@@ -219,6 +219,7 @@ object AccessoryBatteryLiveMonitor {
         val chipText: String,
         val detailText: String,
         val percentForColor: Int,
+        val charging: Boolean,
         val iconRes: Int
     )
 
@@ -254,13 +255,19 @@ object AccessoryBatteryLiveMonitor {
                         cradle = widgetGroup.cradle
                     )
                     val formatted = AccessoryBatteryPolicy.formatBudsBatteryDisplay(compact, split)
-                    val iconRes = R.drawable.oui_systemui_ic_buds4_solid
+                    val chargingSuffix = if (widgetGroup.charging) " ⚡" else ""
+                    val iconRes = if (widgetGroup.charging) {
+                        R.drawable.oui_nowbar_battery_charging_icon
+                    } else {
+                        R.drawable.oui_systemui_ic_buds4_solid
+                    }
                     result += ConnectedAccessoryBattery(
                         key = device.address,
                         displayName = rawName,
-                        chipText = formatted.first,
-                        detailText = formatted.second,
+                        chipText = "${formatted.first}$chargingSuffix",
+                        detailText = if (widgetGroup.charging) "Charging · ${formatted.second}" else formatted.second,
                         percentForColor = split.effectiveMinPercent() ?: 50,
+                        charging = widgetGroup.charging,
                         iconRes = iconRes
                     )
                     continue
@@ -274,13 +281,19 @@ object AccessoryBatteryLiveMonitor {
                     } else {
                         "Battery $combined%$casePart"
                     }
+                    val iconRes = if (widgetGroup.charging) {
+                        R.drawable.oui_nowbar_battery_charging_icon
+                    } else {
+                        pickIconRes(rawName, isPair = true)
+                    }
                     result += ConnectedAccessoryBattery(
                         key = device.address,
                         displayName = rawName,
                         chipText = "$compact $combined%$chargingSuffix",
                         detailText = detail,
                         percentForColor = combined,
-                        iconRes = pickIconRes(rawName, isPair = true)
+                        charging = widgetGroup.charging,
+                        iconRes = iconRes
                     )
                     continue
                 }
@@ -296,6 +309,7 @@ object AccessoryBatteryLiveMonitor {
                     chipText = "$compact $hfpLevel%",
                     detailText = "Battery $hfpLevel%",
                     percentForColor = hfpLevel,
+                    charging = false,
                     iconRes = pickIconRes(rawName, isPair = true)
                 )
             }
@@ -378,6 +392,7 @@ object AccessoryBatteryLiveMonitor {
         info: ConnectedAccessoryBattery
     ) {
         val accentColor = when {
+            info.charging -> Color.parseColor("#25B871")
             info.percentForColor <= 15 -> Color.parseColor("#E8453C")
             info.percentForColor <= 25 -> Color.parseColor("#F59E1B")
             else -> Color.parseColor("#387AFF")
