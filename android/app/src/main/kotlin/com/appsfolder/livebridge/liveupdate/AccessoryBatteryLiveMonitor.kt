@@ -26,10 +26,9 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
 import java.util.concurrent.Executors
-import kotlin.math.abs
 
 /**
- * Monitors connected Bluetooth accessories (Galaxy Buds with Left/Right/Case differentiation,
+ * Monitors connected Bluetooth accessories (Galaxy Buds with Left/Right/Together/Case differentiation,
  * headsets, and Galaxy Watch via Shizuku) and maintains live Now Bar (Promoted Ongoing) battery chips.
  */
 object AccessoryBatteryLiveMonitor {
@@ -37,14 +36,9 @@ object AccessoryBatteryLiveMonitor {
     private const val TAG = "AccessoryBatteryLive"
     private const val ACTION_BATTERY_LEVEL_CHANGED = "android.bluetooth.device.action.BATTERY_LEVEL_CHANGED"
     private const val EXTRA_BATTERY_LEVEL = "android.bluetooth.device.extra.BATTERY_LEVEL"
-    private const val POLL_INTERVAL_MS = 60_000L
+    private const val POLL_INTERVAL_MS = 45_000L
     private const val NOTIF_ID_BASE = 742_000
     private const val SHIZUKU_PERMISSION_REQUEST_CODE = 7421
-
-    // Samsung SMEP TLV metadata tags (little-endian 2-byte keys for BluetoothDevice.semGetMetadata)
-    private val SMEP_TAG_BATTERY_LEFT = byteArrayOf(0x08, 0x02)
-    private val SMEP_TAG_BATTERY_RIGHT = byteArrayOf(0x09, 0x02)
-    private val SMEP_TAG_BATTERY_CRADLE = byteArrayOf(0x0A, 0x02)
 
     private val lock = Any()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -58,6 +52,10 @@ object AccessoryBatteryLiveMonitor {
         if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE && grantResult == PackageManager.PERMISSION_GRANTED) {
             appContext?.let { syncNow(it) }
         }
+    }
+
+    private val shizukuBinderListener = Shizuku.OnBinderReceivedListener {
+        appContext?.let { syncNow(it) }
     }
 
     private val pollRunnable = object : Runnable {
@@ -146,7 +144,10 @@ object AccessoryBatteryLiveMonitor {
                 }.onFailure {
                     Log.w(TAG, "Failed to register Bluetooth battery receiver", it)
                 }
-                runCatching { Shizuku.addRequestPermissionResultListener(shizukuPermissionListener) }
+                runCatching {
+                    Shizuku.addRequestPermissionResultListener(shizukuPermissionListener)
+                    Shizuku.addBinderReceivedListenerSticky(shizukuBinderListener)
+                }
                 mainHandler.removeCallbacks(pollRunnable)
                 mainHandler.postDelayed(pollRunnable, POLL_INTERVAL_MS)
             }
@@ -162,7 +163,10 @@ object AccessoryBatteryLiveMonitor {
                 runCatching { ctx.unregisterReceiver(receiver) }
                 registered = false
             }
-            runCatching { Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener) }
+            runCatching {
+                Shizuku.removeRequestPermissionResultListener(shizukuPermissionListener)
+                Shizuku.removeBinderReceivedListener(shizukuBinderListener)
+            }
             cancelAllLocked(ctx)
         }
     }
@@ -226,7 +230,7 @@ object AccessoryBatteryLiveMonitor {
 
         val bonded = runCatching { adapter.bondedDevices }.getOrNull().orEmpty()
         val connectedDevices = bonded.filter { isDeviceConnected(it) }
-        val shizukuCompanionLevels = if (hasShizukuPermission()) {
+        val widgetSnapshots = if (hasShizukuPermission()) {
             readSamsungBatteryWidgetViaShizuku()
         } else {
             emptyMap()
@@ -238,24 +242,56 @@ object AccessoryBatteryLiveMonitor {
             val rawName = runCatching { device.name }.getOrNull()?.trim().orEmpty()
             if (rawName.isBlank()) continue
             val compact = compactDeviceLabel(rawName)
-            val iconRes = pickIconRes(rawName)
+            val macSuffix = device.address.takeLast(5).uppercase(Locale.ROOT)
+            val widgetGroup = widgetSnapshots[macSuffix]
 
-            // 1) Try Samsung SMEP Left / Right / Case metadata for Galaxy Buds
-            val split = readSamsungBudsSplitBattery(device)
-            if (split != null && (split.left != null || split.right != null)) {
-                val formatted = AccessoryBatteryPolicy.formatBudsBatteryDisplay(compact, split)
-                result += ConnectedAccessoryBattery(
-                    key = device.address,
-                    displayName = rawName,
-                    chipText = formatted.first,
-                    detailText = formatted.second,
-                    percentForColor = split.effectiveMinPercent() ?: 50,
-                    iconRes = iconRes
-                )
-                continue
+            // 1) Samsung BatteryWidget snapshot via Shizuku (supports Watch7 + Buds L/R/Together/Case!)
+            if (widgetGroup != null) {
+                if (widgetGroup.left != null || widgetGroup.right != null) {
+                    val split = BudsSplitBattery(
+                        left = widgetGroup.left,
+                        right = widgetGroup.right,
+                        cradle = widgetGroup.cradle
+                    )
+                    val formatted = AccessoryBatteryPolicy.formatBudsBatteryDisplay(compact, split)
+                    val isSingleBud = (widgetGroup.left == null) xor (widgetGroup.right == null)
+                    val iconRes = if (isSingleBud) {
+                        R.drawable.oui_systemui_ic_buds4_solid
+                    } else {
+                        R.drawable.oui_list_ic_true_wireless_earbuds
+                    }
+                    result += ConnectedAccessoryBattery(
+                        key = device.address,
+                        displayName = rawName,
+                        chipText = formatted.first,
+                        detailText = formatted.second,
+                        percentForColor = split.effectiveMinPercent() ?: 50,
+                        iconRes = iconRes
+                    )
+                    continue
+                }
+                val combined = widgetGroup.combined
+                if (combined != null) {
+                    val casePart = widgetGroup.cradle?.let { " · Case $it%" }.orEmpty()
+                    val chargingSuffix = if (widgetGroup.charging) " ⚡" else ""
+                    val detail = if (widgetGroup.charging) {
+                        "Charging $combined%$casePart"
+                    } else {
+                        "Battery $combined%$casePart"
+                    }
+                    result += ConnectedAccessoryBattery(
+                        key = device.address,
+                        displayName = rawName,
+                        chipText = "$compact $combined%$chargingSuffix",
+                        detailText = detail,
+                        percentForColor = combined,
+                        iconRes = pickIconRes(rawName, isPair = true)
+                    )
+                    continue
+                }
             }
 
-            // 2) Standard Bluetooth HFP battery level
+            // 2) Standard Bluetooth HFP battery level (works without Shizuku)
             val hfpLevel = readBatteryLevel(device).takeIf { it in 0..100 }
                 ?: synchronized(lock) { cachedLevels[device.address] }
             if (hfpLevel != null) {
@@ -265,66 +301,14 @@ object AccessoryBatteryLiveMonitor {
                     chipText = "$compact $hfpLevel%",
                     detailText = "Battery $hfpLevel%",
                     percentForColor = hfpLevel,
-                    iconRes = iconRes
-                )
-                continue
-            }
-
-            // 3) Shizuku Samsung BatteryWidget fallback (for Galaxy Watch7 & Samsung wearables)
-            val macSuffix = device.address.takeLast(5).uppercase(Locale.ROOT)
-            val shizukuInfo = shizukuCompanionLevels[macSuffix]
-                ?: shizukuCompanionLevels.values.firstOrNull {
-                    it.name.equals(rawName, ignoreCase = true) ||
-                        compactDeviceLabel(it.name).equals(compact, ignoreCase = true)
-                }
-            if (shizukuInfo != null && shizukuInfo.level in 0..100) {
-                val chargingSuffix = if (shizukuInfo.charging) " ⚡" else ""
-                result += ConnectedAccessoryBattery(
-                    key = device.address,
-                    displayName = rawName,
-                    chipText = "$compact ${shizukuInfo.level}%$chargingSuffix",
-                    detailText = if (shizukuInfo.charging) "Charging ${shizukuInfo.level}%" else "Battery ${shizukuInfo.level}%",
-                    percentForColor = shizukuInfo.level,
-                    iconRes = iconRes
+                    iconRes = pickIconRes(rawName, isPair = true)
                 )
             }
         }
         return result
     }
 
-    private fun readSamsungBudsSplitBattery(device: BluetoothDevice): BudsSplitBattery? {
-        val left = readSemMetadataPercent(device, SMEP_TAG_BATTERY_LEFT)
-        val right = readSemMetadataPercent(device, SMEP_TAG_BATTERY_RIGHT)
-        val cradle = readSemMetadataPercent(device, SMEP_TAG_BATTERY_CRADLE)
-        if (left == null && right == null && cradle == null) {
-            return null
-        }
-        return BudsSplitBattery(left = left, right = right, cradle = cradle)
-    }
-
-    private fun readSemMetadataPercent(device: BluetoothDevice, tag: ByteArray): Int? {
-        return runCatching {
-            val method = device.javaClass.getMethod("semGetMetadata", ByteArray::class.java)
-            val bytes = method.invoke(device, tag) as? ByteArray ?: return null
-            if (bytes.isEmpty()) return null
-            // Samsung semGetMetadata returns either [tagLo, tagHi, len, value] or [value]
-            val raw = (bytes.last().toInt() and 0xFF)
-            if (raw in 0..100) raw else null
-        }.getOrNull()
-    }
-
-    private data class ShizukuDeviceBattery(
-        val macSuffix: String,
-        val name: String,
-        val level: Int,
-        val charging: Boolean
-    )
-
-    private val widgetDevicePattern = Regex(
-        "DeviceInfo\\{mID='[^']*([0-9A-Fa-f]{2}:[0-9A-Fa-f]{2})\\d?',\\s*mDeviceName='([^']+)',\\s*mDeviceType\\s*=\\s*(\\d+),\\s*mBatteryLevel\\s*=\\s*(\\d+),\\s*mIsCharging\\s*=\\s*(true|false)"
-    )
-
-    private fun readSamsungBatteryWidgetViaShizuku(): Map<String, ShizukuDeviceBattery> {
+    private fun readSamsungBatteryWidgetViaShizuku(): Map<String, SamsungWidgetDeviceBattery> {
         return runCatching {
             val newProcess = Shizuku::class.java.getDeclaredMethod(
                 "newProcess",
@@ -334,31 +318,21 @@ object AccessoryBatteryLiveMonitor {
             ).apply { isAccessible = true }
             val process = newProcess.invoke(
                 null,
-                arrayOf("sh", "-c", "logcat -d -s BatteryWidget/DeviceInfoManager:I BatteryWidget/ArcWidget:I | tail -n 30"),
+                arrayOf("sh", "-c", "logcat -d -s BatteryWidget/DeviceInfoManager:I BatteryWidget/ArcWidget:I | tail -n 40"),
                 null,
                 null
             ) as Process
 
-            val map = linkedMapOf<String, ShizukuDeviceBattery>()
+            val lines = mutableListOf<String>()
             BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                 var line = reader.readLine()
                 while (line != null) {
-                    for (m in widgetDevicePattern.findAll(line)) {
-                        val suffix = m.groupValues[1].uppercase(Locale.ROOT)
-                        val name = m.groupValues[2].trim()
-                        val deviceType = m.groupValues[3].toIntOrNull() ?: 0
-                        val level = m.groupValues[4].toIntOrNull() ?: -1
-                        val charging = m.groupValues[5] == "true"
-                        // Skip deviceType == 0 (the phone itself)
-                        if (deviceType != 0 && level in 0..100 && name.isNotBlank() && name != "null") {
-                            map[suffix] = ShizukuDeviceBattery(suffix, name, level, charging)
-                        }
-                    }
+                    lines += line
                     line = reader.readLine()
                 }
             }
             process.waitFor()
-            map
+            AccessoryBatteryPolicy.parseSamsungBatteryWidgetLog(lines)
         }.getOrElse {
             Log.w(TAG, "Shizuku companion battery read skipped/failed", it)
             emptyMap()
@@ -387,11 +361,11 @@ object AccessoryBatteryLiveMonitor {
         return if (candidate.length <= 12) candidate else candidate.take(12).trimEnd()
     }
 
-    private fun pickIconRes(deviceName: String): Int {
+    private fun pickIconRes(deviceName: String, isPair: Boolean): Int {
         val lower = deviceName.lowercase(Locale.ROOT)
         return when {
             lower.contains("buds") || lower.contains("earbud") || lower.contains("airpod") || lower.contains("auricolar") ->
-                R.drawable.oui_systemui_ic_buds4_solid
+                if (isPair) R.drawable.oui_list_ic_true_wireless_earbuds else R.drawable.oui_systemui_ic_buds4_solid
             lower.contains("watch") || lower.contains("orologio") ->
                 R.drawable.oui_list_ic_wearable
             lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->

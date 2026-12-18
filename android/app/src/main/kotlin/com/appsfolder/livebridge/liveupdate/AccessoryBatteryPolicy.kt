@@ -11,6 +11,16 @@ internal data class BudsSplitBattery(
     fun effectiveMinPercent(): Int? = listOfNotNull(left, right).minOrNull()
 }
 
+internal data class SamsungWidgetDeviceBattery(
+    val macSuffix: String,
+    val name: String,
+    val combined: Int? = null,
+    val left: Int? = null,
+    val right: Int? = null,
+    val cradle: Int? = null,
+    val charging: Boolean = false
+)
+
 internal data class AccessoryBatteryMatch(
     val percent: Int,
     val deviceName: String?,
@@ -146,5 +156,42 @@ internal object AccessoryBatteryPolicy {
             }
             else -> compactName to "Connected"
         }
+    }
+
+    private val widgetDevicePattern = Regex(
+        "DeviceInfo\\{mID='[^']*([0-9A-Fa-f]{2}:[0-9A-Fa-f]{2})\\d*',\\s*mDeviceName='(.*?)',\\s*mDeviceType\\s*=\\s*(\\d+),\\s*mBatteryLevel\\s*=\\s*(\\d+),\\s*mIsCharging\\s*=\\s*(true|false)"
+    )
+
+    /**
+     * Parses Samsung BatteryWidget logcat lines (taking the latest snapshot per MAC suffix),
+     * supporting apostrophes in names (e.g. "Francesco's Watch7") and Samsung device types:
+     * 1 = Watch, 2 = Buds together, 9 = Buds case, 10 = Buds left, 11 = Buds right.
+     */
+    fun parseSamsungBatteryWidgetLog(lines: List<String>): Map<String, SamsungWidgetDeviceBattery> {
+        // Prefer the last full deviceInfoList line if present so stale disconnected buds don't linger.
+        val targetLines = lines.lastOrNull { it.contains("deviceInfoList:") }
+            ?.let { listOf(it) }
+            ?: lines
+
+        val map = linkedMapOf<String, SamsungWidgetDeviceBattery>()
+        for (line in targetLines) {
+            for (m in widgetDevicePattern.findAll(line)) {
+                val suffix = m.groupValues[1].uppercase(Locale.ROOT)
+                val name = m.groupValues[2].trim()
+                val deviceType = m.groupValues[3].toIntOrNull() ?: 0
+                val level = m.groupValues[4].toIntOrNull() ?: -1
+                val charging = m.groupValues[5] == "true"
+                if (deviceType == 0 || level !in 0..100 || name.isBlank() || name == "null") continue
+
+                val prev = map[suffix] ?: SamsungWidgetDeviceBattery(macSuffix = suffix, name = name)
+                map[suffix] = when (deviceType) {
+                    10 -> prev.copy(name = name, left = level, charging = prev.charging || charging)
+                    11 -> prev.copy(name = name, right = level, charging = prev.charging || charging)
+                    9 -> prev.copy(name = name, cradle = level)
+                    else -> prev.copy(name = name, combined = level, charging = prev.charging || charging)
+                }
+            }
+        }
+        return map
     }
 }

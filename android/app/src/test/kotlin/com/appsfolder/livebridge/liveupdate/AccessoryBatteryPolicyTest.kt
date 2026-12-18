@@ -77,4 +77,27 @@ class AccessoryBatteryPolicyTest {
         assertEquals("R 55%", rightOnly.first)
         assertEquals("Right 55%", rightOnly.second)
     }
+
+    @Test
+    fun parsesSamsungBatteryWidgetLogWithApostrophesAndSplitBuds() {
+        val sample = listOf(
+            "12-18 14:27:23.398 I BatteryWidget/ArcWidget: deviceInfoList: [" +
+                "DeviceInfo{mID='XX:XX:XX:XX:00:00', mDeviceName='Francesco's S25 Ultra', mDeviceType =0, mBatteryLevel=77, mIsCharging=false}, " +
+                "DeviceInfo{mID='XX:XX:XX:XX:B9:56', mDeviceName='Francesco's Watch7', mDeviceType =1, mBatteryLevel=87, mIsCharging=false}, " +
+                "DeviceInfo{mID='XX:XX:XX:XX:63:5010', mDeviceName='Francesco's Buds4 Pro ', mDeviceType =10, mBatteryLevel=12, mIsCharging=false}, " +
+                "DeviceInfo{mID='XX:XX:XX:XX:63:5011', mDeviceName='Francesco's Buds4 Pro ', mDeviceType =11, mBatteryLevel=45, mIsCharging=false}, " +
+                "DeviceInfo{mID='XX:XX:XX:XX:63:509', mDeviceName='Francesco's Buds4 Pro ', mDeviceType =9, mBatteryLevel=90, mIsCharging=false}]"
+        )
+        val parsed = AccessoryBatteryPolicy.parseSamsungBatteryWidgetLog(sample)
+        val watch = parsed["B9:56"]
+        assertNotNull(watch)
+        assertEquals("Francesco's Watch7", watch!!.name)
+        assertEquals(87, watch.combined)
+
+        val buds = parsed["63:50"]
+        assertNotNull(buds)
+        assertEquals(12, buds!!.left)
+        assertEquals(45, buds.right)
+        assertEquals(90, buds.cradle)
+    }
 }
