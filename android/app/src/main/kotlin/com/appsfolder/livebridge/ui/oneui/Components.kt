@@ -15,6 +15,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -273,9 +274,9 @@ fun OneUiSwitch(
             .size(width = 44.dp, height = 24.dp)
             .clip(CircleShape)
             .background(trackColor.copy(alpha = if (enabled) 1f else 0.4f))
-            .recoilClickable(
-                kind = RecoilKind.Button,
-                shape = CircleShape,
+            .clickable(
+                interactionSource = null,
+                indication = null,
                 enabled = enabled,
                 role = Role.Switch,
                 onClick = {
@@ -579,13 +580,16 @@ fun OneUiAppAvatar(
     packageName: String? = app?.packageName
 ) {
     val c = OneUi.colors
-    val context = LocalContext.current
     val resolvedPkg = packageName?.takeIf { it.isNotBlank() }
     val preloaded = app?.iconBitmap ?: resolvedPkg?.let { AppIconCache.get(it) }
-    val bitmap by produceState(initialValue = preloaded, key1 = resolvedPkg, key2 = app?.iconBitmap) {
-        if (value == null && resolvedPkg != null) {
+    val bitmap: ImageBitmap? = if (preloaded != null || resolvedPkg == null) {
+        preloaded
+    } else {
+        val context = LocalContext.current
+        val loaded by produceState<ImageBitmap?>(initialValue = null, key1 = resolvedPkg) {
             value = AppIconCache.load(context.applicationContext, resolvedPkg)
         }
+        loaded
     }
 
     if (bitmap != null) {

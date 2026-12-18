@@ -46,6 +46,7 @@ fun Modifier.oneUiGlass(
 ): Modifier {
     val c = OneUi.colors
     val style = oneUiGlassStyle()
+    val blurActive = LocalOneUiScreenPhase.current == OneUiScreenPhase.SETTLED
     return this
         .shadow(
             elevation = if (c.isDark) 0.dp else elevation,
@@ -55,7 +56,9 @@ fun Modifier.oneUiGlass(
             spotColor = Color.Black.copy(alpha = 0.10f),
         )
         .clip(shape)
-        .hazeEffect(state = hazeState, style = style)
+        .hazeEffect(state = hazeState, style = style) {
+            blurEnabled = blurActive
+        }
         .border(
             width = 1.dp,
             shape = shape,
@@ -74,13 +77,16 @@ fun OneUiBottomEdgeVeil(
     height: Dp = OneUiDimens.EdgeVeilBottom
 ) {
     val bg = OneUi.colors.background
+    val blurActive = LocalOneUiScreenPhase.current == OneUiScreenPhase.SETTLED
     Box(
         modifier
             .fillMaxWidth()
             .height(height)
             .hazeEffect(state = hazeState) {
+                blurEnabled = blurActive
                 blurRadius = OneUiGlassBlur
                 backgroundColor = bg
+                fallbackTint = HazeTint(Color.Transparent)
                 progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
             }
             .background(
@@ -96,12 +102,15 @@ fun OneUiBottomEdgeVeil(
 @Composable
 fun OneUiTopEdgeVeil(hazeState: HazeState, modifier: Modifier = Modifier) {
     val bg = OneUi.colors.background
+    val blurActive = LocalOneUiScreenPhase.current == OneUiScreenPhase.SETTLED
     Column(
         modifier
             .fillMaxWidth()
             .hazeEffect(state = hazeState) {
+                blurEnabled = blurActive
                 blurRadius = OneUiGlassBlur
                 backgroundColor = bg
+                fallbackTint = HazeTint(Color.Transparent)
                 progressive = HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f)
             }
             .background(

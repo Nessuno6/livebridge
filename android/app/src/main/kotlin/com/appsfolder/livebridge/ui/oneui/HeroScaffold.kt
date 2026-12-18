@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -62,6 +63,8 @@ fun OneUiHeroScaffold(
 ) {
     val c = OneUi.colors
     val scope = rememberCoroutineScope()
+    val blurActive = LocalOneUiScreenPhase.current == OneUiScreenPhase.SETTLED
+    SideEffect { hazeState.blurEnabled = blurActive }
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -225,12 +228,14 @@ fun OneUiDetailScaffold(
     avoidKeyboard: Boolean = false,
     floatingBottomReservedHeight: Dp = 0.dp,
     floatingBottom: (@Composable (HazeState) -> Unit)? = null,
-    hazeState: HazeState = remember { HazeState() },
+    hazeState: HazeState = remember { HazeState(initialBlurEnabled = false) },
     listState: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     val c = OneUi.colors
     val scope = rememberCoroutineScope()
+    val blurActive = LocalOneUiScreenPhase.current == OneUiScreenPhase.SETTLED
+    SideEffect { hazeState.blurEnabled = blurActive }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val showGoTop by remember { derivedStateOf { listState.firstVisibleItemIndex > 6 } }

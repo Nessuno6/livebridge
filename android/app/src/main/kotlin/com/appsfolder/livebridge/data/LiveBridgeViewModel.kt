@@ -35,7 +35,7 @@ data class LiveBridgeUiState(
     val notificationsGranted: Boolean = false,
     val promotedAccess: PromotedAccessState = PromotedAccessState("unknown", apiAvailable = false, settingsAvailable = false),
     val hidePromotedAccess: Boolean = false,
-    val currentVersion: String = "2.3.5",
+    val currentVersion: String = "2.3.6",
     val latestReleaseVersion: String = "",
     val latestReleaseApkUrl: String = "",
     val updateAvailable: Boolean = false,

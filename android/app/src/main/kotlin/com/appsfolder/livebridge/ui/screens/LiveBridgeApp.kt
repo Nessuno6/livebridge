@@ -2,6 +2,8 @@ package com.appsfolder.livebridge.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,12 +33,14 @@ import androidx.navigation.compose.rememberNavController
 import com.appsfolder.livebridge.R
 import com.appsfolder.livebridge.data.LiveBridgeUiState
 import com.appsfolder.livebridge.data.LiveBridgeViewModel
+import com.appsfolder.livebridge.ui.oneui.LocalOneUiScreenPhase
 import com.appsfolder.livebridge.ui.oneui.OneUi
 import com.appsfolder.livebridge.ui.oneui.OneUiAdaptiveNavRail
 import com.appsfolder.livebridge.ui.oneui.OneUiFloatingBottomBar
 import com.appsfolder.livebridge.ui.oneui.OneUiNavIconAnimation
 import com.appsfolder.livebridge.ui.oneui.OneUiNavItem
 import com.appsfolder.livebridge.ui.oneui.OneUiNavTransitions
+import com.appsfolder.livebridge.ui.oneui.OneUiScreenPhase
 import com.appsfolder.livebridge.ui.oneui.OneUiToastHost
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.delay
@@ -103,6 +108,12 @@ fun LiveBridgeApp(
             .fillMaxSize()
             .background(OneUi.colors.background)
     ) {
+        val popBack: () -> Unit = {
+            if (navController.previousBackStackEntry != null) {
+                navController.popBackStack()
+            }
+        }
+
         NavHost(
             navController = navController,
             startDestination = Routes.MAIN,
@@ -112,80 +123,116 @@ fun LiveBridgeApp(
             popExitTransition = OneUiNavTransitions.popExit,
         ) {
             composable(Routes.MAIN) {
-                MainShellScreen(
-                    state = state,
-                    viewModel = viewModel,
-                    selectedTab = selectedTab,
-                    onSelectTab = { selectedTab = it },
-                    onNavigate = { route -> navController.navigate(route) },
-                    onOpenUrl = openUrl
-                )
+                ProvideScreenPhase {
+                    MainShellScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        selectedTab = selectedTab,
+                        onSelectTab = { selectedTab = it },
+                        onNavigate = { route -> navController.navigate(route) },
+                        onOpenUrl = openUrl
+                    )
+                }
             }
             composable(Routes.RULES_DICTIONARY) {
-                RulesDictionaryScreen(
-                    state = state,
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() },
-                    onOpenWordEditor = { navController.navigate(Routes.RULES_DICTIONARY_EDITOR) }
-                )
+                ProvideScreenPhase {
+                    RulesDictionaryScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        onBack = popBack,
+                        onOpenWordEditor = { navController.navigate(Routes.RULES_DICTIONARY_EDITOR) }
+                    )
+                }
             }
             composable(Routes.RULES_DICTIONARY_EDITOR) {
-                DictionaryWordEditorScreen(
-                    state = state,
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() }
-                )
+                ProvideScreenPhase {
+                    DictionaryWordEditorScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        onBack = popBack
+                    )
+                }
             }
             composable(Routes.RULES_PROGRESS) {
-                RulesProgressScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    RulesProgressScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.RULES_OTP) {
-                RulesOtpCodesScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    RulesOtpCodesScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.RULES_SMART) {
-                RulesSmartConversionScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    RulesSmartConversionScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.RULES_NETWORK) {
-                RulesNetworkConnectionsScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    RulesNetworkConnectionsScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.RULES_MISC) {
-                RulesMiscellaneousScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    RulesMiscellaneousScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.RULES_PER_APP) {
-                RulesPerAppBehaviorScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    RulesPerAppBehaviorScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.RULES_BYPASS) {
-                RulesBypassScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    RulesBypassScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.SETTINGS_UPDATE) {
-                SettingsUpdateScreen(state, viewModel, onBack = { navController.popBackStack() }, onOpenUrl = openUrl)
+                ProvideScreenPhase {
+                    SettingsUpdateScreen(state, viewModel, onBack = popBack, onOpenUrl = openUrl)
+                }
             }
             composable(Routes.SETTINGS_EXPERIMENTAL) {
-                SettingsExperimentalScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    SettingsExperimentalScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.SETTINGS_BRAND) {
-                SettingsBrandSpecificScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    SettingsBrandSpecificScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.SETTINGS_PERMISSIONS) {
-                SettingsPermissionsScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    SettingsPermissionsScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.SETTINGS_APP_CONFIG) {
-                SettingsAppConfigScreen(
-                    state = state,
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() },
-                    onOpenTextFilters = { navController.navigate(Routes.SETTINGS_TEXT_FILTERS) },
-                    onOpenSourceChannels = { navController.navigate(Routes.SETTINGS_SOURCE_CHANNELS) }
-                )
+                ProvideScreenPhase {
+                    SettingsAppConfigScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        onBack = popBack,
+                        onOpenTextFilters = { navController.navigate(Routes.SETTINGS_TEXT_FILTERS) },
+                        onOpenSourceChannels = { navController.navigate(Routes.SETTINGS_SOURCE_CHANNELS) }
+                    )
+                }
             }
             composable(Routes.SETTINGS_TEXT_FILTERS) {
-                SettingsTextFiltersScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    SettingsTextFiltersScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.SETTINGS_SOURCE_CHANNELS) {
-                SettingsSourceChannelsScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    SettingsSourceChannelsScreen(state, viewModel, onBack = popBack)
+                }
             }
             composable(Routes.SETTINGS_BACKUP) {
-                SettingsBackupRestoreScreen(state, viewModel, onBack = { navController.popBackStack() })
+                ProvideScreenPhase {
+                    SettingsBackupRestoreScreen(state, viewModel, onBack = popBack)
+                }
             }
         }
 
@@ -205,6 +252,17 @@ fun LiveBridgeApp(
             )
         }
     }
+}
+
+@Composable
+private fun AnimatedContentScope.ProvideScreenPhase(content: @Composable () -> Unit) {
+    val phase = when {
+        transition.targetState == EnterExitState.PostExit -> OneUiScreenPhase.EXITING
+        transition.currentState == EnterExitState.Visible &&
+            transition.targetState == EnterExitState.Visible -> OneUiScreenPhase.SETTLED
+        else -> OneUiScreenPhase.ENTERING
+    }
+    CompositionLocalProvider(LocalOneUiScreenPhase provides phase, content = content)
 }
 
 @Composable
