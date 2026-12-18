@@ -250,7 +250,7 @@ fun SettingsUpdateScreen(
                         Icon(
                             painter = painterResource(R.drawable.oui_ic_info),
                             contentDescription = null,
-                            tint = c.accent,
+                            tint = c.onSurface,
                             modifier = Modifier.size(22.dp)
                         )
                     },

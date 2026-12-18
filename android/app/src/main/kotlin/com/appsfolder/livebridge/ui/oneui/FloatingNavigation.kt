@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,11 +38,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -71,6 +85,114 @@ data class OneUiAction(
     val onClick: () -> Unit
 )
 
+private const val ONE_UI_PEN_PATH_DATA =
+    "M23.41,6L22,4.59C21.63,4.21 21.12,4 20.59,4C20.06,4 19.55,4.21 19.18,4.59" +
+        "L11.39,12.38L9.09,14.68L8.04,18.9C8.01,18.96 8,19.04 8,19.11" +
+        "C8,19.6 8.4,20 8.89,20C8.96,20 9.04,19.99 9.11,19.97" +
+        "L13.33,18.92L15.63,16.62L23.42,8.83C23.79,8.45 24,7.94 24,7.41" +
+        "C24,6.88 23.79,6.37 23.41,6Z" +
+        "M14.21,15.21L13.21,16.21L11.8,14.8L12.8,13.8L20.59,6L22,7.41L14.21,15.21Z"
+
+@Composable
+private fun OneUiWritingPenIcon(
+    contentDescription: String?,
+    selected: Boolean,
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    val strokeProgress = remember { Animatable(1f) }
+    val penWriteBlend = remember { Animatable(0f) }
+    var wasSelected by remember { mutableStateOf(selected) }
+
+    val penPath = remember {
+        PathParser().parsePathString(ONE_UI_PEN_PATH_DATA).toPath().apply {
+            fillType = PathFillType.EvenOdd
+        }
+    }
+    val squigglePath = remember {
+        Path().apply {
+            moveTo(3.83f, 8.67f)
+            cubicTo(6.15f, 8.67f, 8.34f, 9.45f, 8.34f, 10.98f)
+            cubicTo(8.34f, 12.25f, 7.10f, 12.80f, 5.71f, 12.94f)
+            cubicTo(3.25f, 13.20f, 1.33f, 14.15f, 1.33f, 16.00f)
+            cubicTo(1.33f, 17.85f, 3.35f, 19.00f, 7.00f, 19.00f)
+        }
+    }
+    val squiggleMeasure = remember(squigglePath) {
+        PathMeasure().apply { setPath(squigglePath, false) }
+    }
+    val drawnPath = remember { Path() }
+
+    LaunchedEffect(selected) {
+        val newlySelected = selected && !wasSelected
+        wasSelected = selected
+        if (!newlySelected) {
+            if (!selected) {
+                strokeProgress.snapTo(1f)
+                penWriteBlend.snapTo(0f)
+            }
+            return@LaunchedEffect
+        }
+        strokeProgress.snapTo(0f)
+        penWriteBlend.snapTo(1f)
+        strokeProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(OneUiDuration.PushEnter, easing = OneUiEasing.SineOut80)
+        )
+        penWriteBlend.animateTo(
+            targetValue = 0f,
+            animationSpec = tween(OneUiDuration.Short, easing = OneUiEasing.Default)
+        )
+    }
+
+    val semanticsMod = if (contentDescription != null) {
+        Modifier.semantics { this.contentDescription = contentDescription }
+    } else {
+        Modifier
+    }
+
+    Canvas(
+        modifier = modifier
+            .size(OneUiDimens.IconSize)
+            .then(semanticsMod)
+    ) {
+        val unitScale = size.minDimension / 24f
+        val progress = strokeProgress.value.coerceIn(0f, 1f)
+        val blend = penWriteBlend.value.coerceIn(0f, 1f)
+        val totalLen = squiggleMeasure.length
+        val dist = progress * totalLen
+
+        scale(scaleX = unitScale, scaleY = unitScale, pivot = Offset.Zero) {
+            if (progress > 0.001f && totalLen > 0f) {
+                drawnPath.reset()
+                squiggleMeasure.getSegment(0f, dist, drawnPath, startWithMoveTo = true)
+                drawPath(
+                    path = drawnPath,
+                    color = tint,
+                    style = Stroke(width = 2.0f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+            }
+
+            val rawTip = if (totalLen > 0f) squiggleMeasure.getPosition(dist) else Offset(8.4f, 19.3f)
+            val tip = if (rawTip == Offset.Unspecified) Offset(8.4f, 19.3f) else rawTip
+            val rawTangent = if (totalLen > 0f) squiggleMeasure.getTangent(dist) else Offset.Zero
+            val tangentX = if (rawTangent == Offset.Unspecified) 0f else rawTangent.x
+
+            val nibX = 8.4f
+            val nibY = 19.3f
+            val dx = (tip.x - nibX) * blend
+            val dy = (tip.y - nibY) * blend
+            val tilt = (14f + tangentX * 8f) * blend
+
+            translate(left = dx, top = dy) {
+                rotate(degrees = tilt, pivot = Offset(nibX, nibY)) {
+                    drawPath(path = penPath, color = tint)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun OneUiAnimatedNavIcon(
     painter: Painter,
@@ -80,6 +202,16 @@ private fun OneUiAnimatedNavIcon(
     tint: Color,
     modifier: Modifier = Modifier,
 ) {
+    if (animation == OneUiNavIconAnimation.RULES_WRITE) {
+        OneUiWritingPenIcon(
+            contentDescription = contentDescription,
+            selected = selected,
+            tint = tint,
+            modifier = modifier
+        )
+        return
+    }
+
     val density = LocalDensity.current
     val scale = remember { Animatable(1f) }
     val offsetX = remember { Animatable(0f) }
@@ -116,36 +248,6 @@ private fun OneUiAnimatedNavIcon(
                     }
                 }
             }
-            OneUiNavIconAnimation.RULES_WRITE -> {
-                coroutineScope {
-                    launch {
-                        scale.animateTo(1.10f, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        scale.animateTo(1.10f, tween(OneUiDuration.Dialog))
-                        scale.animateTo(1f, tween(OneUiDuration.Short, easing = OneUiEasing.Default))
-                    }
-                    launch {
-                        offsetX.animateTo(-2.4f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetX.animateTo(2.0f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetX.animateTo(-1.6f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetX.animateTo(2.2f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetX.animateTo(0f, tween(OneUiDuration.Short, easing = OneUiEasing.Default))
-                    }
-                    launch {
-                        offsetY.animateTo(-1.4f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetY.animateTo(1.1f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetY.animateTo(-0.6f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetY.animateTo(0.9f * dpPx, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        offsetY.animateTo(0f, tween(OneUiDuration.Short, easing = OneUiEasing.Default))
-                    }
-                    launch {
-                        rotation.animateTo(-12f, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        rotation.animateTo(9f, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        rotation.animateTo(-9f, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        rotation.animateTo(7f, tween(OneUiDuration.RecoilPress, easing = OneUiEasing.Default))
-                        rotation.animateTo(0f, tween(OneUiDuration.Short, easing = OneUiEasing.Default))
-                    }
-                }
-            }
             OneUiNavIconAnimation.SETTINGS_ROTATE -> {
                 rotation.snapTo(0f)
                 coroutineScope {
@@ -159,6 +261,7 @@ private fun OneUiAnimatedNavIcon(
                     }
                 }
             }
+            OneUiNavIconAnimation.RULES_WRITE,
             OneUiNavIconAnimation.NONE -> Unit
         }
     }

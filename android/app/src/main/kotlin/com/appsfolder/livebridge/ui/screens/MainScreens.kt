@@ -101,7 +101,7 @@ fun HomeTabScreen(
     var selectedLogEntry by remember { mutableStateOf<ConversionLogItem?>(null) }
 
     val displayVersion = state.currentVersion.trim().let {
-        if (it.isEmpty()) "v2.3.2" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+        if (it.isEmpty()) "v2.3.3" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
     }
     val displayLatestVersion = state.latestReleaseVersion.trim().let {
         if (it.isEmpty()) "" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
@@ -512,7 +512,6 @@ fun RulesTabScreen(
                 OneUiListRow(
                     title = s.smartConversionTitle,
                     leadingIcon = painterResource(R.drawable.oui_custom_galaxy_ai),
-                    leadingIconUntinted = true,
                     onClick = { onNavigate(Routes.RULES_SMART) }
                 )
                 OneUiListRow(
@@ -560,7 +559,7 @@ fun SettingsTabScreen(
     val s = state.strings
     val c = OneUi.colors
     val displayVersion = state.currentVersion.trim().let {
-        if (it.isEmpty()) "v2.3.2" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
+        if (it.isEmpty()) "v2.3.3" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
     }
     val displayLatest = state.latestReleaseVersion.trim().let {
         if (it.isEmpty()) "" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
