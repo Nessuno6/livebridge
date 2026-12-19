@@ -241,6 +241,33 @@ object AccessoryBatteryLiveMonitor {
     )
 
     @SuppressLint("MissingPermission")
+    fun getPairedDevicesForPicker(context: Context): List<PairedBluetoothDeviceItem> {
+        if (!hasBluetoothConnectPermission(context)) return emptyList()
+        val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return emptyList()
+        val adapter = bm.adapter ?: return emptyList()
+        val bonded = runCatching { adapter.bondedDevices }.getOrNull().orEmpty()
+        val overrides = ConverterPrefs(context).getAccessoryDeviceIconOverrides()
+        return bonded.mapNotNull { device ->
+            val rawName = runCatching { device.name }.getOrNull()?.trim().orEmpty()
+            val addr = device.address?.trim().orEmpty()
+            if (rawName.isBlank() || addr.isBlank()) return@mapNotNull null
+            val btClass = runCatching { device.bluetoothClass }.getOrNull()
+            val detected = AccessoryDeviceClassifier.detect(rawName, btClass)
+            val overrideType = AccessoryDeviceType.fromId(overrides[addr.uppercase(Locale.ROOT)])
+            PairedBluetoothDeviceItem(
+                address = addr,
+                name = rawName,
+                connected = isDeviceConnected(device),
+                detectedType = detected,
+                overrideType = overrideType
+            )
+        }.sortedWith(
+            compareByDescending<PairedBluetoothDeviceItem> { it.connected }
+                .thenBy { it.name.lowercase(Locale.ROOT) }
+        )
+    }
+
+    @SuppressLint("MissingPermission")
     private fun readConnectedBatteryDevices(
         context: Context,
         prefs: ConverterPrefs
@@ -254,6 +281,7 @@ object AccessoryBatteryLiveMonitor {
         val adapter = bm.adapter ?: return emptyList()
         if (!adapter.isEnabled) return emptyList()
 
+        val iconOverrides = prefs.getAccessoryDeviceIconOverrides()
         val bonded = runCatching { adapter.bondedDevices }.getOrNull().orEmpty()
         val connectedDevices = bonded.filter { isDeviceConnected(it) }
         val widgetSnapshots = if ((allowBuds || allowWatches) && hasShizukuPermission()) {
@@ -267,7 +295,20 @@ object AccessoryBatteryLiveMonitor {
         for (device in connectedDevices) {
             val rawName = runCatching { device.name }.getOrNull()?.trim().orEmpty()
             if (rawName.isBlank()) continue
-            val category = AccessoryBatteryPolicy.classifyCategory(rawName)
+            val btClass = runCatching { device.bluetoothClass }.getOrNull()
+            val detectedType = AccessoryDeviceClassifier.detect(rawName, btClass)
+            val overrideType = AccessoryDeviceType.fromId(iconOverrides[device.address.uppercase(Locale.ROOT)])
+            val effectiveType = overrideType ?: detectedType
+            val category = when (AccessoryBatteryPolicy.classifyCategory(rawName)) {
+                AccessoryBatteryPolicy.AccessoryCategory.BUDS -> AccessoryBatteryPolicy.AccessoryCategory.BUDS
+                AccessoryBatteryPolicy.AccessoryCategory.WATCH -> AccessoryBatteryPolicy.AccessoryCategory.WATCH
+                AccessoryBatteryPolicy.AccessoryCategory.OTHER -> when {
+                    detectedType.isEarbudsFamily -> AccessoryBatteryPolicy.AccessoryCategory.BUDS
+                    detectedType == AccessoryDeviceType.WATCH || detectedType == AccessoryDeviceType.BAND ->
+                        AccessoryBatteryPolicy.AccessoryCategory.WATCH
+                    else -> AccessoryBatteryPolicy.AccessoryCategory.OTHER
+                }
+            }
             val categoryAllowed = when (category) {
                 AccessoryBatteryPolicy.AccessoryCategory.BUDS -> allowBuds
                 AccessoryBatteryPolicy.AccessoryCategory.WATCH -> allowWatches
@@ -302,9 +343,13 @@ object AccessoryBatteryLiveMonitor {
                 val formatted = AccessoryBatteryPolicy.formatBudsBatteryDisplay(compact, split)
                 val chargingSuffix = if (resolvedCharging) " ⚡" else ""
                 val iconRes = when {
-                    resolvedLeft != null && resolvedRight != null -> R.drawable.oui_systemui_ic_buds4_pair_solid
-                    resolvedRight != null -> R.drawable.oui_systemui_ic_buds4_right_solid
-                    else -> R.drawable.oui_systemui_ic_buds4_solid
+                    overrideType != null -> overrideType.iconRes
+                    detectedType == AccessoryDeviceType.BUDS -> when {
+                        resolvedLeft != null && resolvedRight != null -> R.drawable.oui_systemui_ic_buds4_pair_solid
+                        resolvedRight != null -> R.drawable.oui_systemui_ic_buds4_right_solid
+                        else -> R.drawable.oui_systemui_ic_buds4_solid
+                    }
+                    else -> detectedType.iconRes
                 }
                 result += ConnectedAccessoryBattery(
                     key = device.address,
@@ -312,7 +357,7 @@ object AccessoryBatteryLiveMonitor {
                     displayName = rawName,
                     chipText = "${formatted.first}$chargingSuffix",
                     detailText = if (resolvedCharging) "Charging · ${formatted.second}" else formatted.second,
-                    subtitle = formatSubtitle(context, rawName, resolvedCharging, isBuds = true),
+                    subtitle = formatSubtitle(context, effectiveType, resolvedCharging),
                     percentForColor = split.effectiveMinPercent() ?: 50,
                     charging = resolvedCharging,
                     iconRes = iconRes,
@@ -334,17 +379,16 @@ object AccessoryBatteryLiveMonitor {
                     } else {
                         "Battery $combined%$casePart"
                     }
-                    val iconRes = pickIconRes(rawName, isPair = true)
                     result += ConnectedAccessoryBattery(
                         key = device.address,
                         deviceAddress = device.address,
                         displayName = rawName,
                         chipText = "$compact $combined%$chargingSuffix",
                         detailText = detail,
-                        subtitle = formatSubtitle(context, rawName, widgetGroup.charging, isBuds = isBuds),
+                        subtitle = formatSubtitle(context, effectiveType, widgetGroup.charging),
                         percentForColor = combined,
                         charging = widgetGroup.charging,
-                        iconRes = iconRes,
+                        iconRes = effectiveType.iconRes,
                         isBuds = isBuds,
                         casePercent = resolvedCase,
                         combinedPercent = combined
@@ -353,7 +397,7 @@ object AccessoryBatteryLiveMonitor {
                 }
             }
 
-            // 2) Standard Bluetooth HFP battery level (works without Shizuku)
+            // 2) Standard Bluetooth HFP/GATT battery level (works without Shizuku)
             val hfpLevel = readBatteryLevel(device).takeIf { it in 0..100 }
                 ?: synchronized(lock) { cachedLevels[device.address] }
             if (hfpLevel != null) {
@@ -363,10 +407,10 @@ object AccessoryBatteryLiveMonitor {
                     displayName = rawName,
                     chipText = "$compact $hfpLevel%",
                     detailText = "Battery $hfpLevel%",
-                    subtitle = formatSubtitle(context, rawName, charging = false, isBuds = isBuds),
+                    subtitle = formatSubtitle(context, effectiveType, charging = false),
                     percentForColor = hfpLevel,
                     charging = false,
-                    iconRes = pickIconRes(rawName, isPair = true),
+                    iconRes = effectiveType.iconRes,
                     isBuds = isBuds,
                     combinedPercent = hfpLevel
                 )
@@ -428,45 +472,18 @@ object AccessoryBatteryLiveMonitor {
         return if (candidate.length <= 12) candidate else candidate.take(12).trimEnd()
     }
 
-    private fun isBudsDevice(deviceName: String): Boolean {
-        return AccessoryBatteryPolicy.classifyCategory(deviceName) == AccessoryBatteryPolicy.AccessoryCategory.BUDS
-    }
-
     private fun formatSubtitle(
         context: Context,
-        deviceName: String,
-        charging: Boolean,
-        isBuds: Boolean
+        deviceType: AccessoryDeviceType,
+        charging: Boolean
     ): String {
-        val lower = deviceName.lowercase(Locale.ROOT)
-        val kind = when {
-            isBuds -> NativeAppStrings.text(context, "Earbuds", "Наушники", "Auriculares", "Ohrhörer", "Kulaklık")
-            lower.contains("watch") || lower.contains("orologio") ->
-                NativeAppStrings.text(context, "Watch", "Часы", "Reloj", "Uhr", "Saat")
-            lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->
-                NativeAppStrings.text(context, "Headphones", "Наушники", "Auriculares", "Kopfhörer", "Kulaklık")
-            else -> NativeAppStrings.text(context, "Bluetooth", "Bluetooth", "Bluetooth", "Bluetooth", "Bluetooth")
-        }
+        val kind = deviceType.localizedLabel(context)
         val state = if (charging) {
             NativeAppStrings.text(context, "Charging", "Зарядка", "Cargando", "Wird geladen", "Şarj oluyor")
         } else {
             NativeAppStrings.text(context, "Connected", "Подключено", "Conectado", "Verbunden", "Bağlandı")
         }
         return "$kind · $state"
-    }
-
-    private fun pickIconRes(deviceName: String, isPair: Boolean): Int {
-        val lower = deviceName.lowercase(Locale.ROOT)
-        return when {
-            isBudsDevice(deviceName) ->
-                if (isPair) R.drawable.oui_systemui_ic_buds4_pair_solid else R.drawable.oui_systemui_ic_buds4_solid
-            lower.contains("watch") || lower.contains("orologio") ->
-                R.drawable.oui_list_ic_wearable
-            lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->
-                R.drawable.oui_list_ic_headset
-            else ->
-                R.drawable.oui_ic_audio_bluetooth
-        }
     }
 
     private fun buildAncPendingIntent(

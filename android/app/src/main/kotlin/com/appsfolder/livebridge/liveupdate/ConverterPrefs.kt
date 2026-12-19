@@ -660,6 +660,55 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_ACCESSORY_BATTERY_OTHER_ENABLED, value).apply()
     }
 
+    fun getAccessoryDeviceIconOverrides(): Map<String, String> {
+        val raw = prefs.getString(KEY_ACCESSORY_DEVICE_ICON_OVERRIDES, null)?.trim().orEmpty()
+        if (raw.isEmpty()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = linkedMapOf<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val addr = keys.next().trim().uppercase(Locale.ROOT)
+                val iconId = obj.optString(addr).ifBlank { obj.optString(addr.lowercase(Locale.ROOT)) }
+                val parsed = AccessoryDeviceType.fromId(iconId)
+                if (addr.isNotEmpty() && parsed != null) {
+                    result[addr] = parsed.id
+                }
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
+    fun getAccessoryDeviceIconOverride(deviceAddress: String): AccessoryDeviceType? {
+        val key = deviceAddress.trim().uppercase(Locale.ROOT)
+        if (key.isEmpty()) return null
+        return AccessoryDeviceType.fromId(getAccessoryDeviceIconOverrides()[key])
+    }
+
+    fun setAccessoryDeviceIconOverride(deviceAddress: String, type: AccessoryDeviceType?) {
+        val key = deviceAddress.trim().uppercase(Locale.ROOT)
+        if (key.isEmpty()) return
+        val updated = getAccessoryDeviceIconOverrides().toMutableMap()
+        if (type == null) {
+            updated.remove(key)
+        } else {
+            updated[key] = type.id
+        }
+        setAccessoryDeviceIconOverrides(updated)
+    }
+
+    fun setAccessoryDeviceIconOverrides(overrides: Map<String, String>) {
+        val obj = JSONObject()
+        overrides.forEach { (addr, iconId) ->
+            val key = addr.trim().uppercase(Locale.ROOT)
+            val parsed = AccessoryDeviceType.fromId(iconId)
+            if (key.isNotEmpty() && parsed != null) {
+                obj.put(key, parsed.id)
+            }
+        }
+        prefs.edit().putString(KEY_ACCESSORY_DEVICE_ICON_OVERRIDES, obj.toString()).apply()
+    }
+
     fun getChargingLiveEnabled(): Boolean {
         return prefs.getBoolean(KEY_CHARGING_LIVE_ENABLED, true)
     }
@@ -1044,6 +1093,10 @@ class ConverterPrefs(context: Context) {
             .put("accessory_battery_buds_enabled", getAccessoryBatteryBudsEnabled())
             .put("accessory_battery_watches_enabled", getAccessoryBatteryWatchesEnabled())
             .put("accessory_battery_other_enabled", getAccessoryBatteryOtherEnabled())
+            .put(
+                "accessory_device_icon_overrides",
+                JSONObject(getAccessoryDeviceIconOverrides())
+            )
             .put("charging_live_enabled", getChargingLiveEnabled())
             .put("smart_vpn_enabled", getSmartVpnEnabled())
             .put(
@@ -1160,6 +1213,18 @@ class ConverterPrefs(context: Context) {
             ?.let(::setAccessoryBatteryWatchesEnabled)
         bool(settings, "accessory_battery_other_enabled")
             ?.let(::setAccessoryBatteryOtherEnabled)
+        settings.optJSONObject("accessory_device_icon_overrides")?.let { obj ->
+            val map = linkedMapOf<String, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val addr = keys.next()
+                val iconId = obj.optString(addr)
+                if (addr.isNotBlank() && iconId.isNotBlank()) {
+                    map[addr] = iconId
+                }
+            }
+            setAccessoryDeviceIconOverrides(map)
+        }
         bool(settings, "charging_live_enabled")
             ?.let(::setChargingLiveEnabled)
         bool(settings, "smart_vpn_enabled")?.let(::setSmartVpnEnabled)
@@ -1412,6 +1477,8 @@ class ConverterPrefs(context: Context) {
             "accessory_battery_watches_enabled"
         private const val KEY_ACCESSORY_BATTERY_OTHER_ENABLED =
             "accessory_battery_other_enabled"
+        private const val KEY_ACCESSORY_DEVICE_ICON_OVERRIDES =
+            "accessory_device_icon_overrides"
         private const val KEY_CHARGING_LIVE_ENABLED =
             "charging_live_enabled"
         private const val KEY_SMART_VPN_ENABLED = "smart_vpn_enabled"

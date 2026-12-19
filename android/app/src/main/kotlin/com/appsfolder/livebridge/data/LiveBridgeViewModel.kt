@@ -83,6 +83,7 @@ data class LiveBridgeUiState(
     val accessoryBatteryBudsEnabled: Boolean = true,
     val accessoryBatteryWatchesEnabled: Boolean = true,
     val accessoryBatteryOtherEnabled: Boolean = true,
+    val accessoryDeviceIconOverrides: Map<String, String> = emptyMap(),
     val chargingLiveEnabled: Boolean = true,
     val networkSpeedEnabled: Boolean = false,
     val networkSpeedHideWhenLocked: Boolean = false,
@@ -220,6 +221,7 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 accessoryBatteryBudsEnabled = prefs.getAccessoryBatteryBudsEnabled(),
                 accessoryBatteryWatchesEnabled = prefs.getAccessoryBatteryWatchesEnabled(),
                 accessoryBatteryOtherEnabled = prefs.getAccessoryBatteryOtherEnabled(),
+                accessoryDeviceIconOverrides = prefs.getAccessoryDeviceIconOverrides(),
                 chargingLiveEnabled = prefs.getChargingLiveEnabled(),
                 networkSpeedEnabled = prefs.getNetworkSpeedEnabled(),
                 networkSpeedHideWhenLocked = prefs.getNetworkSpeedHideWhenLocked(),
@@ -490,6 +492,16 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
     fun setAccessoryBatteryOtherEnabled(v: Boolean) {
         repo.prefs.setAccessoryBatteryOtherEnabled(v)
         _uiState.update { it.copy(accessoryBatteryOtherEnabled = v) }
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(getApplication())
+    }
+
+    fun setAccessoryDeviceIconOverride(
+        deviceAddress: String,
+        type: com.appsfolder.livebridge.liveupdate.AccessoryDeviceType?
+    ) {
+        repo.prefs.setAccessoryDeviceIconOverride(deviceAddress, type)
+        val updated = repo.prefs.getAccessoryDeviceIconOverrides()
+        _uiState.update { it.copy(accessoryDeviceIconOverrides = updated) }
         com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(getApplication())
     }
 

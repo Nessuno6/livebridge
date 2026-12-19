@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.appsfolder.livebridge.R
@@ -50,6 +52,9 @@ import com.appsfolder.livebridge.data.LiveBridgeUiState
 import com.appsfolder.livebridge.data.LiveBridgeViewModel
 import com.appsfolder.livebridge.data.PresentationOverrideUi
 import com.appsfolder.livebridge.data.parseWordListLines
+import com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor
+import com.appsfolder.livebridge.liveupdate.AccessoryDeviceType
+import com.appsfolder.livebridge.liveupdate.PairedBluetoothDeviceItem
 import com.appsfolder.livebridge.ui.oneui.OneUi
 import com.appsfolder.livebridge.ui.oneui.OneUiAction
 import com.appsfolder.livebridge.ui.oneui.OneUiAppAvatar
@@ -63,11 +68,14 @@ import com.appsfolder.livebridge.ui.oneui.OneUiListRow
 import com.appsfolder.livebridge.ui.oneui.OneUiLoadingIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiRadioIndicator
 import com.appsfolder.livebridge.ui.oneui.OneUiSectionLabel
+import com.appsfolder.livebridge.ui.oneui.OneUiShapes
 import com.appsfolder.livebridge.ui.oneui.OneUiSlider
 import com.appsfolder.livebridge.ui.oneui.OneUiSwitch
 import com.appsfolder.livebridge.ui.oneui.OneUiTextButton
+import com.appsfolder.livebridge.ui.oneui.RecoilKind
 import com.appsfolder.livebridge.ui.oneui.oneUiCardItems
 import com.appsfolder.livebridge.ui.oneui.oneUiGlass
+import com.appsfolder.livebridge.ui.oneui.recoilClickable
 import com.appsfolder.livebridge.ui.oneui.rememberAfterPushTransition
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -697,18 +705,36 @@ fun RulesNetworkConnectionsScreen(
     val s = state.strings
     val c = OneUi.colors
     val context = androidx.compose.ui.platform.LocalContext.current
+    var showDeviceIconsSheet by rememberSaveable { mutableStateOf(false) }
+    var pendingOpenIconsSheet by rememberSaveable { mutableStateOf(false) }
     val btPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            viewModel.setAccessoryBatteryLiveEnabled(true)
+            if (pendingOpenIconsSheet) {
+                pendingOpenIconsSheet = false
+                showDeviceIconsSheet = true
+            } else {
+                viewModel.setAccessoryBatteryLiveEnabled(true)
+            }
+        } else {
+            pendingOpenIconsSheet = false
         }
     }
     val toggleAccessoryBattery: (Boolean) -> Unit = { next ->
-        if (next && !com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.hasBluetoothConnectPermission(context)) {
+        if (next && !AccessoryBatteryLiveMonitor.hasBluetoothConnectPermission(context)) {
+            pendingOpenIconsSheet = false
             btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
         } else {
             viewModel.setAccessoryBatteryLiveEnabled(next)
+        }
+    }
+    val openDeviceIconsSheet: () -> Unit = {
+        if (!AccessoryBatteryLiveMonitor.hasBluetoothConnectPermission(context)) {
+            pendingOpenIconsSheet = true
+            btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            showDeviceIconsSheet = true
         }
     }
     val stepBytes = 8 * 1024L
@@ -820,8 +846,17 @@ fun RulesNetworkConnectionsScreen(
                     },
                     onClick = { viewModel.setAccessoryBatteryOtherEnabled(!state.accessoryBatteryOtherEnabled) }
                 )
-                val shizukuAvailable = com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.isShizukuAvailable()
-                val shizukuGranted = com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.hasShizukuPermission()
+                val customIconCount = state.accessoryDeviceIconOverrides.size
+                OneUiListRow(
+                    title = "Device icons",
+                    value = if (customIconCount > 0) "Auto · $customIconCount custom" else "Auto",
+                    summary = "Auto-detects mice, keyboards, earbuds, watches, TVs & more, or choose a custom One UI icon per device.",
+                    leadingIcon = painterResource(R.drawable.oui_list_ic_sound_accessory_default),
+                    enabled = state.accessoryBatteryLiveEnabled,
+                    onClick = openDeviceIconsSheet
+                )
+                val shizukuAvailable = AccessoryBatteryLiveMonitor.isShizukuAvailable()
+                val shizukuGranted = AccessoryBatteryLiveMonitor.hasShizukuPermission()
                 val watchShizukuEnabled = state.accessoryBatteryLiveEnabled && state.accessoryBatteryWatchesEnabled
                 OneUiListRow(
                     title = "Watch battery via Shizuku",
@@ -835,7 +870,7 @@ fun RulesNetworkConnectionsScreen(
                     enabled = watchShizukuEnabled,
                     showDivider = false,
                     onClick = {
-                        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.requestShizukuPermission(context)
+                        AccessoryBatteryLiveMonitor.requestShizukuPermission(context)
                     }
                 )
             }
@@ -891,6 +926,327 @@ fun RulesNetworkConnectionsScreen(
                         onValueChange = { sliderSteps = it },
                         onValueChangeFinished = { viewModel.setNetworkSpeedThreshold(previewBytes) }
                     )
+                }
+            }
+        }
+    }
+
+    if (showDeviceIconsSheet) {
+        AccessoryDeviceIconsSheet(
+            overrides = state.accessoryDeviceIconOverrides,
+            onSelectIcon = { address, type ->
+                viewModel.setAccessoryDeviceIconOverride(address, type)
+            },
+            onDismiss = { showDeviceIconsSheet = false }
+        )
+    }
+}
+
+@Composable
+private fun AccessoryDeviceIconsSheet(
+    overrides: Map<String, String>,
+    onSelectIcon: (String, AccessoryDeviceType?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = OneUi.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pairedDevices = remember(overrides) {
+        AccessoryBatteryLiveMonitor.getPairedDevicesForPicker(context)
+    }
+    var selectedAddress by rememberSaveable { mutableStateOf<String?>(null) }
+    var showingEarbudsMenu by rememberSaveable { mutableStateOf(false) }
+    val selectedDevice: PairedBluetoothDeviceItem? = pairedDevices.firstOrNull {
+        it.address.equals(selectedAddress, ignoreCase = true)
+    }
+
+    OneUiBottomSheet(onDismiss = onDismiss) {
+        if (selectedDevice == null) {
+            Text(
+                text = "Device icons",
+                style = OneUi.type.sectionHeader,
+                color = c.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Tap any paired Bluetooth device to customize its Now Bar icon.",
+                style = OneUi.type.listSecondary,
+                color = c.onSurfaceVariant
+            )
+            Spacer(Modifier.height(14.dp))
+
+            if (pairedDevices.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(OneUiShapes.Card)
+                        .background(c.surfaceContainer)
+                        .padding(horizontal = 20.dp, vertical = 28.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            painter = painterResource(R.drawable.oui_ic_audio_bluetooth),
+                            contentDescription = null,
+                            tint = c.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "No paired Bluetooth devices found",
+                            style = OneUi.type.listPrimary,
+                            color = c.onSurface
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                        .clip(OneUiShapes.Card)
+                        .background(c.surfaceContainer)
+                ) {
+                    pairedDevices.forEachIndexed { index, device ->
+                        val effectiveLabel = device.effectiveType.localizedLabel(context)
+                        val modePrefix = if (device.overrideType != null) "Custom" else "Auto"
+                        val statusText = if (device.connected) {
+                            "Connected · $modePrefix ($effectiveLabel)"
+                        } else {
+                            "$modePrefix ($effectiveLabel)"
+                        }
+                        OneUiListRow(
+                            title = device.name,
+                            value = if (device.connected || device.overrideType != null) statusText else null,
+                            summary = if (!device.connected && device.overrideType == null) statusText else null,
+                            leadingSlot = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (device.connected) c.accent.copy(alpha = 0.16f)
+                                            else c.surface
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painter = painterResource(device.effectiveType.iconRes),
+                                        contentDescription = null,
+                                        tint = if (device.connected) c.accent else c.onSurface,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            },
+                            showDivider = index < pairedDevices.lastIndex,
+                            onClick = {
+                                showingEarbudsMenu = false
+                                selectedAddress = device.address
+                            }
+                        )
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(c.surfaceContainer)
+                        .recoilClickable(RecoilKind.Button, CircleShape, hapticOnTap = true) {
+                            if (showingEarbudsMenu) {
+                                showingEarbudsMenu = false
+                            } else {
+                                selectedAddress = null
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.oui_custom_back),
+                        contentDescription = "Back",
+                        tint = c.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = if (showingEarbudsMenu) "Earbuds" else selectedDevice.name,
+                        style = OneUi.type.sectionHeader,
+                        color = c.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (showingEarbudsMenu) {
+                            "${selectedDevice.name} · Choose earbud model"
+                        } else {
+                            "Choose Now Bar icon"
+                        },
+                        style = OneUi.type.listSecondary,
+                        color = c.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+
+            val isAutoSelected = selectedDevice.overrideType == null
+            val detectedLabel = selectedDevice.detectedType.localizedLabel(context)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                if (!showingEarbudsMenu) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(OneUiShapes.TileSmall)
+                            .background(if (isAutoSelected) c.accent.copy(alpha = 0.14f) else c.surfaceContainer)
+                            .then(
+                                if (isAutoSelected) {
+                                    Modifier.border(1.5.dp, c.accent, OneUiShapes.TileSmall)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .recoilClickable(RecoilKind.Card, OneUiShapes.TileSmall, hapticOnTap = true) {
+                                onSelectIcon(selectedDevice.address, null)
+                                showingEarbudsMenu = false
+                                selectedAddress = null
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                painter = painterResource(selectedDevice.detectedType.iconRes),
+                                contentDescription = null,
+                                tint = if (isAutoSelected) c.accent else c.onSurface,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = "Auto",
+                                    style = OneUi.type.listPrimary,
+                                    color = c.onSurface
+                                )
+                                Text(
+                                    text = "Detected: $detectedLabel",
+                                    style = OneUi.type.listSecondary,
+                                    color = if (isAutoSelected) c.accent else c.onSurfaceVariant
+                                )
+                            }
+                            OneUiRadioIndicator(selected = isAutoSelected)
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+                }
+
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = when {
+                        showingEarbudsMenu && maxWidth >= 520.dp -> 4
+                        showingEarbudsMenu -> 3
+                        maxWidth >= 520.dp -> 5
+                        maxWidth >= 320.dp -> 4
+                        else -> 3
+                    }
+                    val gridEntries = if (showingEarbudsMenu) {
+                        AccessoryDeviceType.earbudsEntries
+                    } else {
+                        AccessoryDeviceType.topLevelEntries
+                    }
+                    val rows = gridEntries.chunked(columns)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rows.forEach { rowItems ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowItems.forEach { iconType ->
+                                    val isEarbudsFolderTile = !showingEarbudsMenu && iconType == AccessoryDeviceType.BUDS
+                                    val activeEarbudsOverride = selectedDevice.overrideType?.takeIf { it.isEarbudsFamily }
+                                    val selected = if (isEarbudsFolderTile) {
+                                        activeEarbudsOverride != null
+                                    } else {
+                                        selectedDevice.overrideType == iconType
+                                    }
+                                    val tileIconRes = if (isEarbudsFolderTile && activeEarbudsOverride != null) {
+                                        activeEarbudsOverride.iconRes
+                                    } else {
+                                        iconType.iconRes
+                                    }
+                                    val tileLabel = if (isEarbudsFolderTile) {
+                                        activeEarbudsOverride?.localizedLabel(context) ?: "Earbuds ▾"
+                                    } else {
+                                        iconType.localizedLabel(context)
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(OneUiShapes.TileSmall)
+                                            .background(
+                                                if (selected) c.accent.copy(alpha = 0.16f)
+                                                else c.surfaceContainer
+                                            )
+                                            .then(
+                                                if (selected) {
+                                                    Modifier.border(1.5.dp, c.accent, OneUiShapes.TileSmall)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            )
+                                            .recoilClickable(
+                                                RecoilKind.Card,
+                                                OneUiShapes.TileSmall,
+                                                hapticOnTap = true
+                                            ) {
+                                                if (isEarbudsFolderTile) {
+                                                    showingEarbudsMenu = true
+                                                } else {
+                                                    onSelectIcon(selectedDevice.address, iconType)
+                                                    showingEarbudsMenu = false
+                                                    selectedAddress = null
+                                                }
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(tileIconRes),
+                                            contentDescription = null,
+                                            tint = if (selected) c.accent else c.onSurface,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = tileLabel,
+                                            style = OneUi.type.caption,
+                                            color = if (selected) c.accent else c.onSurface,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                repeat(columns - rowItems.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
