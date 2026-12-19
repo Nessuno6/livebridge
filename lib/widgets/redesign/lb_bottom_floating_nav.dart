@@ -303,7 +303,8 @@ class _LbBottomFloatingNavState extends State<LbBottomFloatingNav>
       ),
     );
 
-    return ClipPath(
+    final bool isLight = Theme.of(context).brightness == Brightness.light;
+    final Widget clippedNav = ClipPath(
       clipper: const ShapeBorderClipper(shape: shape),
       child: widget.blur
           ? BackdropFilter(
@@ -314,6 +315,25 @@ class _LbBottomFloatingNavState extends State<LbBottomFloatingNav>
               child: navShell,
             )
           : navShell,
+    );
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: LbSpacing.bottomNavMaxWidth),
+      child: Container(
+        decoration: ShapeDecoration(
+          shape: shape,
+          shadows: isLight
+              ? <BoxShadow>[
+                  BoxShadow(
+                    color: palette.shadowOuter,
+                    offset: Offset(0, LbSpacing.bottomNavShadowOffsetY),
+                    blurRadius: LbSpacing.bottomNavShadowBlur,
+                  ),
+                ]
+              : const <BoxShadow>[],
+        ),
+        child: clippedNav,
+      ),
     );
   }
 }

@@ -113,6 +113,8 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         rebindScheduled = false
         KeepAliveForegroundService.sync(applicationContext, prefs)
         NetworkSpeedController.sync(applicationContext, prefs)
+        AccessoryBatteryLiveMonitor.start(applicationContext)
+        ChargingLiveMonitor.start(applicationContext)
         scheduleSnapshotSync()
 
         if (!prefs.getConverterEnabled()) {
@@ -167,7 +169,10 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
                 LiveUpdateNotifier.handleMirroredRemoved(applicationContext, sbn)
                 return@post
             }
-            if (consumeSelfDismissedSourceKey(sbn.key)) return@post
+            if (consumeSelfDismissedSourceKey(sbn.key)) {
+                refreshPolicy.remove(sbn.key)
+                return@post
+            }
             if (!sourceLifecycle.removed(sbn.key)) return@post
             // Rebuild any remaining members of an aggregate on the next snapshot.
             refreshPolicy.invalidate()
@@ -183,6 +188,8 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
     override fun onDestroy() {
         destroyed = true
         listenerConnected = false
+        AccessoryBatteryLiveMonitor.stop(applicationContext)
+        ChargingLiveMonitor.stop(applicationContext)
         mainHandler.removeCallbacksAndMessages(null)
         rebindScheduled = false
         snapshotSyncScheduled = false
@@ -228,6 +235,30 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
             if (currentRanking.getRanking(sbn.key, ranking)) ranking.channel?.name?.toString() else null
         } catch (_: Exception) { null }
         SourceChannelStore.observe(applicationContext, sbn.packageName, sbn.notification.channelId, channelName)
+        if (prefs.getConverterEnabled() &&
+            prefs.getAccessoryBatteryLiveEnabled() &&
+            AccessoryBatteryLiveMonitor.hasBluetoothConnectPermission(applicationContext) &&
+            sbn.packageName.equals("com.android.bluetooth", ignoreCase = true) &&
+            AccessoryBatteryPolicy.detect(
+                packageName = sbn.packageName,
+                channelId = sbn.notification.channelId,
+                title = extractLogTitle(sbn),
+                text = extractLogText(sbn.notification)
+            ) != null
+        ) {
+            // Suppress duplicate system "Battery power low" alert since Live accessory battery shows it directly.
+            runCatching {
+                if (sbn.isOngoing || !sbn.isClearable) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+                    }
+                } else {
+                    cancelNotification(sbn.key)
+                }
+            }
+            AccessoryBatteryLiveMonitor.syncNow(applicationContext)
+            return true
+        }
         val result = LiveUpdateNotifier.maybeMirror(applicationContext, prefs, sbn)
         if (!prefs.getConverterEnabled()) return false
         if (result.mirrored) {
@@ -275,41 +306,54 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         if (!result.mirrored) {
             return
         }
-        if (!sbn.isClearable || result.retainOriginal) {
+        if (result.retainOriginal) {
             return
         }
-        val appPresentationRemoveOriginal = AppPresentationOverridesLoader
-            .get(prefs)
-            .resolve(sbn.packageName.lowercase())
-            .removeOriginalMessage
-        val shouldDismiss = appPresentationRemoveOriginal || when (result.dedupKind) {
-            LiveUpdateNotifier.MirrorDedupKind.OTP -> {
-                prefs.getOtpRemoveOriginalMessageEnabled() &&
-                    prefs.isOtpPackageAllowed(sbn.packageName)
+        val overridesState = AppPresentationOverridesLoader.get(prefs)
+        val pkgLower = sbn.packageName.lowercase()
+        val hasExplicitPkgOverride = overridesState.packageOverrides.containsKey(pkgLower)
+        val appPresentationRemoveOriginal = overridesState.resolve(pkgLower).removeOriginalMessage
+        val shouldDismiss = if (hasExplicitPkgOverride) {
+            appPresentationRemoveOriginal
+        } else {
+            appPresentationRemoveOriginal || when (result.dedupKind) {
+                LiveUpdateNotifier.MirrorDedupKind.OTP -> {
+                    prefs.getOtpRemoveOriginalMessageEnabled() &&
+                        prefs.isOtpPackageAllowed(sbn.packageName)
+                }
+                LiveUpdateNotifier.MirrorDedupKind.STATUS -> {
+                    prefs.getSmartRemoveOriginalMessageEnabled() &&
+                        prefs.isSmartPackageAllowed(sbn.packageName)
+                }
+                LiveUpdateNotifier.MirrorDedupKind.PROGRESS -> {
+                    prefs.getSmartRemoveOriginalMessageEnabled()
+                }
+                else -> false
             }
-            LiveUpdateNotifier.MirrorDedupKind.STATUS -> {
-                prefs.getSmartRemoveOriginalMessageEnabled() &&
-                    prefs.isSmartPackageAllowed(sbn.packageName)
-            }
-            else -> false
         }
         if (!shouldDismiss) {
             return
         }
 
-        val persistent = sbn.notification.flags and
-            (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0 ||
-            sbn.notification.category == Notification.CATEGORY_SERVICE ||
-            sbn.packageName == "com.android.bluetooth"
-        // Limit identical reposts, not a burst of different messages in the same app/channel.
-        val title = sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val contentRevision = (title + "\n" + extractLogText(sbn.notification)).hashCode()
+        // Limit identical reposts, not a burst of different messages or progress ticks in the same app/channel.
+        val extras = sbn.notification.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val progress = extras.getInt(Notification.EXTRA_PROGRESS, -1)
+        val progressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, -1)
+        val progressIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        val contentRevision = "$title\n${extractLogText(sbn.notification)}\n$progress/$progressMax/$progressIndeterminate".hashCode()
         val removalKey = "${sbn.packageName}|${sbn.notification.channelId}|${sbn.id}|$contentRevision"
-        if (!originalRemovalPolicy.mayRemove(removalKey, SystemClock.elapsedRealtime(), persistent)) return
+        if (!originalRemovalPolicy.mayRemove(removalKey, SystemClock.elapsedRealtime(), persistent = false)) return
         rememberSelfDismissedSourceKey(sbn.key)
         sourceLifecycle.retainMirrorAfterRemoval(sbn.key)
         try {
-            cancelNotification(sbn.key)
+            if (sbn.isOngoing || !sbn.isClearable) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
+                }
+            } else {
+                cancelNotification(sbn.key)
+            }
         } catch (error: Throwable) {
             sourceLifecycle.cancelRetention(sbn.key)
             forgetSelfDismissedSourceKey(sbn.key)
@@ -380,6 +424,7 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         private const val MAX_REBIND_DELAY_MS = 30_000L
         private const val MAX_REBIND_ATTEMPTS = 6
         private const val SNAPSHOT_SYNC_INTERVAL_MS = 4_000L
+        private const val ONGOING_SNOOZE_DURATION_MS = 86_400_000L
 
         fun requestRebindIfEnabled(context: Context, reason: String): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {

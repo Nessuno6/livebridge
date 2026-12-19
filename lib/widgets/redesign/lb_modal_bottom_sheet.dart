@@ -70,7 +70,9 @@ class LbModalBottomSheetSurface extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: palette.surfaceRaised,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(LbRadius.panel),
+            ),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

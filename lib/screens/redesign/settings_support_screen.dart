@@ -17,7 +17,7 @@ class SettingsSupportScreen extends StatelessWidget {
 
   static const String _boostyUrl = 'https://boosty.to/appsfolder';
   static const String _cryptoDonationText = '';
-  static const String _githubUrl = 'https://github.com/appsfolder/livebridge';
+  static const String _githubUrl = 'https://github.com/Nessuno6/livebridge';
   static const String _telegramUrl = 'https://t.me/livebridge_dev';
 
   Future<void> _openUrl(BuildContext context, String rawUrl) async {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/livebridge_tokens.dart';
 import 'lb_icon.dart';
+import 'oneui_chrome.dart';
 
 class LbProfileCard extends StatelessWidget {
   const LbProfileCard({
@@ -34,9 +35,9 @@ class LbProfileCard extends StatelessWidget {
     return Semantics(
       button: onTap != null,
       child: RepaintBoundary(
-        child: GestureDetector(
+        child: OneUiRecoil(
           onTap: onTap,
-          behavior: HitTestBehavior.opaque,
+          pressedScale: LbMotion.recoilCardScale,
           child: Container(
             width: double.infinity,
             height: LbSpacing.profileCardHeight,

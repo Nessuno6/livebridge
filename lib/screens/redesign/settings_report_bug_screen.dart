@@ -26,7 +26,7 @@ class SettingsReportBugScreen extends StatefulWidget {
 
 class _SettingsReportBugScreenState extends State<SettingsReportBugScreen> {
   static const String _projectGithubBugReportUrl =
-      'https://github.com/appsfolder/livebridge/issues/new/choose?template=bug_report.yml';
+      'https://github.com/Nessuno6/livebridge/issues/new/choose?template=bug_report.yml';
 
   bool _autoCopyDebugJson = false;
 

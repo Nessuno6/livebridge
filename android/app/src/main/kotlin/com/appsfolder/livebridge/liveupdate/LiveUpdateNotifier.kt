@@ -132,6 +132,14 @@ object LiveUpdateNotifier {
         IconCompat.createWithBitmap(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
     }
     private val progressColor = Color.valueOf(15f / 255f, 118f / 255f, 110f / 255f, 1f).toArgb()
+    private val FINISHED_TRANSFER_REGEX = Regex(
+        """\b(download(?:ed|s?\s+complete[d]?)|upload(?:ed|s?\s+complete[d]?)|transfer\s+complete[d]?|install(?:ed|ation\s+complete[d]?)|update[d]?\s+complete[d]?|finished|completed|done|failed|cancell?ed|aborted|disconnected)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val CONNECTING_STATE_REGEX = Regex(
+        """\b(connecting|pairing|reconnecting|searching)\b|연결\s*중|подключение|连接中|連接中|conectando""",
+        RegexOption.IGNORE_CASE
+    )
     private val animationHandler = NotificationProcessing.handler
     private var channelSignature: String? = null
     private var channelsCheckedAt = 0L
@@ -514,6 +522,9 @@ object LiveUpdateNotifier {
             val textProgressMatch = if (!isMediaPlaybackNotification &&
                 !hasNativeProgress &&
                 otpMatch == null &&
+                (smartMatch == null ||
+                    smartRuleIdFromAggregateKey(smartMatch.aggregateKey) != "external_device" ||
+                    TransferProgressPolicy.isActiveTransferOrUpdateContext(sourceText)) &&
                 prefs.getTextProgressEnabled()
             ) {
                 detectTextProgress(
@@ -732,7 +743,7 @@ object LiveUpdateNotifier {
                         otpOverride = null,
                         smartShortTextOverride = textProgressMatch.shortText
                     )
-                    mirroredResult()
+                    mirroredResult(dedupKind = MirrorDedupKind.PROGRESS)
                 }
 
                 smartMatch != null -> {
@@ -817,13 +828,27 @@ object LiveUpdateNotifier {
                             parserDictionary = parserDictionary
                         ) ?: defaultSmartStatus
 
-                        "external_device" -> extractExternalDeviceStatusText(
-                            context = context,
-                            notification = sourceNotification,
-                            fallbackTitle = sourceSbn.packageName,
-                            stageValue = routeState.stageValue,
-                            parserDictionary = parserDictionary
-                        ) ?: defaultSmartStatus
+                        "external_device" -> {
+                            val batteryTitle = sourceNotification.extras
+                                .getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                            val batteryBody = collectNotificationText(
+                                notification = sourceNotification,
+                                fallbackTitle = sourceSbn.packageName,
+                                includeRemoteViewTexts = false
+                            )
+                            AccessoryBatteryPolicy.detect(
+                                packageName = sourceSbn.packageName,
+                                channelId = sourceNotification.channelId,
+                                title = batteryTitle,
+                                text = batteryBody
+                            )?.shortText ?: extractExternalDeviceStatusText(
+                                context = context,
+                                notification = sourceNotification,
+                                fallbackTitle = sourceSbn.packageName,
+                                stageValue = routeState.stageValue,
+                                parserDictionary = parserDictionary
+                            ) ?: defaultSmartStatus
+                        }
 
                         "vpn" -> formatDominantVpnTrafficText(vpnTraffic) ?: defaultSmartStatus
 
@@ -886,7 +911,7 @@ object LiveUpdateNotifier {
                             initialToken = smartStatusText
                         )
                     }
-                    mirroredResult(dedupKind = dedupKind, retainOriginal = smartRuleId == "external_device")
+                    mirroredResult(dedupKind = dedupKind, retainOriginal = false)
                 }
 
                 hasNativeProgress -> {
@@ -918,7 +943,7 @@ object LiveUpdateNotifier {
                         otpOverride = null,
                         smartShortTextOverride = null
                     )
-                    mirroredResult()
+                    mirroredResult(dedupKind = MirrorDedupKind.PROGRESS)
                 }
 
                 else -> {
@@ -1871,6 +1896,22 @@ object LiveUpdateNotifier {
             null
         }
 
+        val resolvedColor = if (source.color != Notification.COLOR_DEFAULT) {
+            source.color
+        } else {
+            progressColor
+        }
+        val combinedStatusText = "$contentTitle $contentText ${smartShortTextOverride.orEmpty()}"
+        val isProgressComplete = hasProgress && (
+            (determinateProgressPercent != null && determinateProgressPercent >= 100) ||
+                FINISHED_TRANSFER_REGEX.containsMatchIn(combinedStatusText)
+        )
+        val isTransientConnecting = !isProgressComplete && (
+            CONNECTING_STATE_REGEX.containsMatchIn(smartShortTextOverride.orEmpty()) ||
+                (smartRuleId == "external_device" &&
+                    CONNECTING_STATE_REGEX.containsMatchIn(combinedStatusText))
+        )
+
         val builder = NotificationCompat.Builder(
             context,
             mirrorChannel.id(convertedNotificationSound, convertedNotificationVibration)
@@ -1879,11 +1920,11 @@ object LiveUpdateNotifier {
             .setContentText(if (contentText == "Live update in progress") NativeAppStrings.text(context, contentText, contentText, "Actualización en curso", "Live Update läuft") else contentText)
             .setSubText(appName)
             .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setAutoCancel(false)
+            .setOngoing(!isProgressComplete)
+            .setAutoCancel(isProgressComplete)
             .setWhen(callChronometerStart ?: resolveStableWhen(source, sbn.postTime))
             .setShowWhen(callChronometerStart != null)
-            .setColor(progressColor)
+            .setColor(resolvedColor)
             .setCategory(
                 if (callMirrorActive) {
                     Notification.CATEGORY_CALL
@@ -1895,6 +1936,19 @@ object LiveUpdateNotifier {
             )
             .setVisibility(visibility)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+
+        if (isProgressComplete) {
+            builder.setTimeoutAfter(3_000L)
+            NotificationProcessing.sourceLifecycle.cancelRetention(sbn.key)
+        } else if (otpOverride != null) {
+            val otpAutoClearSeconds = runtimePrefs.getOtpAutoClearSeconds()
+            if (otpAutoClearSeconds > 0) {
+                builder.setTimeoutAfter(otpAutoClearSeconds * 1_000L)
+                NotificationProcessing.sourceLifecycle.cancelRetention(sbn.key)
+            }
+        } else if (hasProgress || mirrorChannel == MirrorNotificationChannel.PROGRESS_NOTIFICATIONS || isTransientConnecting) {
+            builder.setTimeoutAfter(25_000L)
+        }
 
         if (!convertedNotificationSound && !convertedNotificationVibration) {
             builder.setSilent(true).setDefaults(0)
@@ -1910,7 +1964,35 @@ object LiveUpdateNotifier {
             builder.setChronometerCountDown(false)
         }
 
-        val preferredSmallIcon = when (appPresentationOverride.iconSource) {
+        val accessoryBatteryIconRes = if (smartRuleId == "external_device") {
+            val batteryTitle = source.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val batteryBody = collectNotificationText(source, sbn.packageName, includeRemoteViewTexts = false)
+            val batteryMatch = AccessoryBatteryPolicy.detect(
+                packageName = sbn.packageName,
+                channelId = source.channelId,
+                title = batteryTitle,
+                text = batteryBody
+            )
+            if (batteryMatch != null) {
+                val lower = "${batteryMatch.deviceName.orEmpty()} $batteryTitle $batteryBody".lowercase(Locale.ROOT)
+                when {
+                    lower.contains("buds") || lower.contains("earbud") || lower.contains("airpod") || lower.contains("auricolar") ->
+                        R.drawable.oui_systemui_ic_buds4_pair_solid
+                    lower.contains("watch") || lower.contains("orologio") ->
+                        R.drawable.oui_list_ic_wearable
+                    lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->
+                        R.drawable.oui_list_ic_headset
+                    else -> null
+                }
+            } else {
+                null
+            }
+        } else {
+            null
+        }
+        val accessoryBatteryIcon = accessoryBatteryIconRes?.let { IconCompat.createWithResource(context, it) }
+
+        val preferredSmallIcon = accessoryBatteryIcon ?: when (appPresentationOverride.iconSource) {
             NotificationIconSource.NOTIFICATION ->
                 navigationDrawable?.icon ?: sourceSmallIcon ?: appSmallIcon
 
@@ -1947,19 +2029,27 @@ object LiveUpdateNotifier {
             )
             builder.setContentIntent(proxyPendingIntent)
         }
-        copySourceActions(
-            context = context,
-            source = source,
-            builder = builder,
-            maxActions = if (otpOverride != null) {
-                MAX_MIRRORED_ACTIONS - 1
-            } else {
-                MAX_MIRRORED_ACTIONS
-            },
-            preferMediaControls = preferMediaControls,
-            mediaPlaybackIsPlaying = mediaPlaybackIsPlaying,
-            useMediaActionSymbols = useMediaActionSymbols
-        )
+        if (preferMediaControls || callMirrorActive) {
+            copySourceActions(
+                context = context,
+                source = source,
+                builder = builder,
+                maxActions = if (otpOverride != null) {
+                    MAX_MIRRORED_ACTIONS - 1
+                } else {
+                    MAX_MIRRORED_ACTIONS
+                },
+                preferMediaControls = preferMediaControls,
+                mediaPlaybackIsPlaying = mediaPlaybackIsPlaying,
+                useMediaActionSymbols = useMediaActionSymbols
+            )
+        }
+
+        val transferDirection = if (hasProgress && !preferMediaControls) {
+            TransferProgressPolicy.detectTransferDirection(title, "$title $text")
+        } else {
+            TransferProgressPolicy.TransferDirection.NONE
+        }
 
         if (hasProgress) {
             if (indeterminate || progressMax <= 0) {
@@ -1969,6 +2059,17 @@ object LiveUpdateNotifier {
                         .setProgressIndeterminate(true)
                         .setStyledByProgress(true)
                 )
+                if (!preferMediaControls && smartShortTextOverride == null) {
+                    TransferProgressPolicy.formatIndeterminateShortText(transferDirection)?.let { dirText ->
+                        builder.setShortCriticalText(
+                            limitIslandText(
+                                dirText,
+                                aospCuttingEnabled,
+                                aospCuttingLength
+                            )
+                        )
+                    }
+                }
             } else {
                 val safeMax = progressMax.coerceAtLeast(1)
                 val safeProgress = progressValue.coerceIn(0, safeMax)
@@ -1986,7 +2087,10 @@ object LiveUpdateNotifier {
                         ?: displayText.takeIfMeaningfulMediaPlaybackText()
                         ?: appName
                 } else {
-                    smartShortTextOverride ?: "$percent%"
+                    smartShortTextOverride ?: TransferProgressPolicy.formatProgressShortText(
+                        percent = percent,
+                        direction = transferDirection
+                    )
                 }
                 builder.setShortCriticalText(
                     limitIslandText(
@@ -2047,7 +2151,11 @@ object LiveUpdateNotifier {
                     formatMillisecondsAsClock(System.currentTimeMillis() - callChronometerStart)
                 mediaTicker != null -> mediaTicker
                 !smartShortTextOverride.isNullOrBlank() -> smartShortTextOverride
-                determinateProgressPercent != null -> "$determinateProgressPercent%"
+                determinateProgressPercent != null ->
+                    TransferProgressPolicy.formatProgressShortText(
+                        percent = determinateProgressPercent,
+                        direction = transferDirection
+                    )
                 else -> displayTitle
             }
             HyperBridgeAdapter.apply(
@@ -2308,14 +2416,37 @@ object LiveUpdateNotifier {
             )?.let { return it }
         }
 
+        if (externalDevicesEnabled) {
+            val batteryTitle = source.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val batteryMatch = AccessoryBatteryPolicy.detect(
+                packageName = packageLower,
+                channelId = source.channelId,
+                title = batteryTitle,
+                text = combinedText
+            )
+            if (batteryMatch != null) {
+                val deviceSlug = batteryMatch.deviceName
+                    ?.lowercase(Locale.ROOT)
+                    ?.replace(Regex("[^a-z0-9]+"), "_")
+                    ?.trim('_')
+                    ?.take(24)
+                    ?.ifEmpty { null }
+                    ?: "battery"
+                return SmartStageMatch(
+                    aggregateKey = "$packageLower:external_device:battery_$deviceSlug",
+                    stageValue = 1,
+                    maxStage = 1,
+                    compactOrderCode = null,
+                    keepHighestStage = false
+                )
+            }
+        }
+
         return null
     }
 
     private fun isNotificationDedupEligibleSmartRule(ruleId: String): Boolean {
-        return ruleId != "navigation" &&
-                ruleId != "weather" &&
-                ruleId != "external_device" &&
-                ruleId != "vpn"
+        return ruleId.isNotBlank()
     }
 
     private fun isExternalDeviceDebuggingNotification(text: String): Boolean {
@@ -2414,6 +2545,16 @@ object LiveUpdateNotifier {
             if (percentValue !in 0..100) {
                 continue
             }
+            if (TransferProgressPolicy.isBatteryOrAccessoryPercentageContext(
+                    packageName = packageName,
+                    textLower = combinedLower,
+                    percentStart = match.range.first,
+                    percentEnd = match.range.last + 1,
+                    windowSize = parserDictionary.textProgressContextWindow
+                )
+            ) {
+                continue
+            }
             if (!hasTextProgressContextHint(
                     textLower = combinedLower,
                     start = match.range.first,
@@ -2432,9 +2573,21 @@ object LiveUpdateNotifier {
             ) {
                 continue
             }
+            val title = extractTitle(
+                notification = source,
+                fallbackName = packageName,
+                allowRemoteViewFallback = true
+            )
+            val direction = TransferProgressPolicy.detectTransferDirection(
+                title = title,
+                text = combinedText
+            )
             return TextProgressMatch(
                 percent = percentValue,
-                shortText = "$percentValue%"
+                shortText = TransferProgressPolicy.formatProgressShortText(
+                    percent = percentValue,
+                    direction = direction
+                )
             )
         }
         return null
@@ -2510,6 +2663,24 @@ object LiveUpdateNotifier {
                 // A number matched as part of a trigger phrase is the code itself, not an amount or phone.
                 val inTrigger = codeTriggerRanges.any {
                     it.first <= valueRange.first && valueRange.last <= it.last
+                }
+                if (OtpCandidatePolicy.isLikelyCalendarYear(
+                        textLower = combinedLower,
+                        digits = digits,
+                        start = valueRange.first,
+                        endExclusive = valueRange.last + 1,
+                        inTrigger = inTrigger
+                    )
+                ) {
+                    continue
+                }
+                if (!inTrigger && OtpCandidatePolicy.isLikelyRequestOrReferenceCandidate(
+                        textLower = combinedLower,
+                        start = valueRange.first,
+                        endExclusive = valueRange.last + 1
+                    )
+                ) {
+                    continue
                 }
                 if (!inTrigger && isLikelyMoneyCandidate(
                         combinedLower,
@@ -4248,16 +4419,28 @@ object LiveUpdateNotifier {
         sourcePackageName: String,
         notification: Notification
     ): Boolean {
-        if (sourcePackageName.lowercase(Locale.ROOT) != TWO_GIS_PACKAGE) {
-            return false
-        }
         val extras = notification.extras
         val progressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
         val progressValue = extras.getInt(Notification.EXTRA_PROGRESS, 0)
         val indeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
-        return !indeterminate &&
-                progressMax == 100 &&
-                progressValue in 0..100
+        if (sourcePackageName.lowercase(Locale.ROOT) == TWO_GIS_PACKAGE &&
+            !indeterminate &&
+            progressMax == 100 &&
+            progressValue in 0..100
+        ) {
+            return true
+        }
+        if (!indeterminate && progressMax == 100 && progressValue in 0..100) {
+            val combinedText = collectNotificationText(
+                notification = notification,
+                fallbackTitle = sourcePackageName,
+                includeRemoteViewTexts = true
+            )
+            if (TransferProgressPolicy.isBatteryStatusNotification(sourcePackageName, combinedText)) {
+                return true
+            }
+        }
+        return false
     }
 
     private fun extractTitle(
@@ -4983,7 +5166,8 @@ object LiveUpdateNotifier {
     enum class MirrorDedupKind {
         NONE,
         OTP,
-        STATUS
+        STATUS,
+        PROGRESS
     }
 
     private enum class MirrorNotificationChannel(val id: String) {

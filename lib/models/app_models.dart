@@ -275,7 +275,7 @@ class AppPresentationOverride {
     this.iconSource = AppNotificationIconSource.notification,
     this.titleSource,
     this.contentSource,
-    this.removeOriginalMessage = false,
+    this.removeOriginalMessage = true,
   });
 
   final AppCompactTextSource compactTextSource;
@@ -296,13 +296,13 @@ class AppPresentationOverride {
   bool get isDefault =>
       compactTextSource == AppCompactTextSource.title &&
       iconSource == AppNotificationIconSource.notification &&
-      !removeOriginalMessage;
+      removeOriginalMessage;
   bool get isEffectiveDefault =>
       iconSource == AppNotificationIconSource.notification &&
       compactTextSource == AppCompactTextSource.title &&
       effectiveTitleSource == AppPresentationTitleSource.notificationTitle &&
       effectiveContentSource == AppPresentationContentSource.notificationText &&
-      !removeOriginalMessage;
+      removeOriginalMessage;
 
   AppPresentationOverride copyWith({
     AppCompactTextSource? compactTextSource,
@@ -325,9 +325,9 @@ class AppPresentationOverride {
     final Map<String, String> payload = <String, String>{
       'icon_source': iconSource.id,
     };
-    if (removeOriginalMessage) {
-      payload['remove_original_message'] = 'true';
-    }
+    payload['remove_original_message'] = removeOriginalMessage
+        ? 'true'
+        : 'false';
     if (usesExplicitSources) {
       payload['title_source'] = effectiveTitleSource.id;
       payload['content_source'] = effectiveContentSource.id;
@@ -346,6 +346,7 @@ class AppPresentationOverride {
         AppPresentationContentSourceId.tryParse(
           json['content_source'] as String?,
         );
+    final Object? rawRemove = json['remove_original_message'];
 
     return AppPresentationOverride(
       compactTextSource: (titleSource != null || contentSource != null)
@@ -356,8 +357,9 @@ class AppPresentationOverride {
       ),
       titleSource: titleSource,
       contentSource: contentSource,
-      removeOriginalMessage: json['remove_original_message'] == true ||
-          json['remove_original_message'] == 'true',
+      removeOriginalMessage: rawRemove == null
+          ? true
+          : (rawRemove == true || rawRemove == 'true'),
     );
   }
 }
