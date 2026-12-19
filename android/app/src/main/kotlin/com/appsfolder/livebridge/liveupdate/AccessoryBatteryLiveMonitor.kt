@@ -25,30 +25,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.appsfolder.livebridge.R
-import com.appsfolder.livebridge.ui.nowbar.NowBarPopupActivity
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
 import java.util.concurrent.Executors
-
-data class AccessoryLiveSnapshot(
-    val deviceAddress: String,
-    val displayName: String,
-    val subtitle: String,
-    val detailText: String,
-    val iconRes: Int,
-    val accentColor: Int,
-    val percentForColor: Int,
-    val leftPercent: Int?,
-    val rightPercent: Int?,
-    val casePercent: Int?,
-    val combinedPercent: Int?,
-    val showAncControls: Boolean
-)
 
 /**
  * Monitors connected Bluetooth accessories (Galaxy Buds with Left/Right/Case bars + live Off/ANC
@@ -71,8 +52,6 @@ object AccessoryBatteryLiveMonitor {
     private var appContext: Context? = null
     private val activeNotifIds = mutableMapOf<String, Int>()
     private val cachedLevels = mutableMapOf<String, Int>()
-    private val _activeAccessories = MutableStateFlow<Map<String, AccessoryLiveSnapshot>>(emptyMap())
-    val activeAccessories: StateFlow<Map<String, AccessoryLiveSnapshot>> = _activeAccessories.asStateFlow()
 
     private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE && grantResult == PackageManager.PERMISSION_GRANTED) {
@@ -229,35 +208,18 @@ object AccessoryBatteryLiveMonitor {
             }
 
             if (devices.isEmpty()) {
-                _activeAccessories.value = emptyMap()
                 return
             }
 
             LiveUpdateNotifier.ensureChannel(ctx)
-            val snapshots = LinkedHashMap<String, AccessoryLiveSnapshot>(devices.size)
             for (info in devices) {
                 val notifId = activeNotifIds.getOrPut(info.key) {
                     NOTIF_ID_BASE + ((info.key.hashCode() and 0x7FFFFFFF) % 10_000)
                 }
                 val accentColor = resolveAccentColor(info)
                 val showAncControls = info.isBuds && GalaxyBudsAncController.isGalaxyBudsName(info.displayName)
-                snapshots[info.deviceAddress] = AccessoryLiveSnapshot(
-                    deviceAddress = info.deviceAddress,
-                    displayName = info.displayName,
-                    subtitle = info.subtitle,
-                    detailText = info.detailText,
-                    iconRes = info.iconRes,
-                    accentColor = accentColor,
-                    percentForColor = info.percentForColor,
-                    leftPercent = info.leftPercent,
-                    rightPercent = info.rightPercent,
-                    casePercent = info.casePercent,
-                    combinedPercent = info.combinedPercent,
-                    showAncControls = showAncControls
-                )
                 postBatteryNotification(ctx, manager, notifId, info, accentColor, showAncControls)
             }
-            _activeAccessories.value = snapshots
         }
     }
 
@@ -643,7 +605,6 @@ object AccessoryBatteryLiveMonitor {
             .setContentTitle(info.displayName)
             .setContentText(info.detailText)
             .setShortCriticalText(info.chipText)
-            .setContentIntent(NowBarPopupActivity.createAccessoryPendingIntent(context, info.deviceAddress))
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -712,7 +673,6 @@ object AccessoryBatteryLiveMonitor {
     }
 
     private fun cancelAllLocked(context: Context) {
-        _activeAccessories.value = emptyMap()
         if (activeNotifIds.isEmpty()) return
         val manager = NotificationManagerCompat.from(context)
         activeNotifIds.values.forEach { id ->

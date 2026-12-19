@@ -202,6 +202,7 @@ object GalaxyBudsAncController {
     private const val TAG = "GalaxyBudsAnc"
     private const val STATUS_POLL_MIN_INTERVAL_MS = 60_000L
     private const val STATUS_CACHE_MAX_AGE_MS = 3 * 60_000L
+    private const val USER_COMMAND_GRACE_MS = 10_000L
 
     // Ordered from newest Galaxy Buds (Buds2/Pro/FE/3/3 Pro/4/4 Pro) to legacy models.
     private val SPP_UUIDS = listOf(
@@ -214,6 +215,7 @@ object GalaxyBudsAncController {
     private val cachedModes = ConcurrentHashMap<String, GalaxyBudsNoiseMode>()
     private val cachedStatuses = ConcurrentHashMap<String, GalaxyBudsSppStatus>()
     private val lastPollAttemptAt = ConcurrentHashMap<String, Long>()
+    private val lastUserCommandAt = ConcurrentHashMap<String, Long>()
 
     fun isGalaxyBudsName(deviceName: String): Boolean {
         val lower = deviceName.lowercase(Locale.ROOT)
@@ -238,6 +240,7 @@ object GalaxyBudsAncController {
         cachedModes.remove(key)
         cachedStatuses.remove(key)
         lastPollAttemptAt.remove(key)
+        lastUserCommandAt.remove(key)
     }
 
     fun maybePollStatusAsync(
@@ -256,7 +259,10 @@ object GalaxyBudsAncController {
             val status = peekStatusOverRfcomm(appCtx, deviceAddress)
             if (status != null) {
                 cachedStatuses[key] = status
-                status.noiseMode?.let { cachedModes[key] = it }
+                val lastCmd = lastUserCommandAt[key] ?: 0L
+                if (System.currentTimeMillis() - lastCmd > USER_COMMAND_GRACE_MS) {
+                    status.noiseMode?.let { cachedModes[key] = it }
+                }
                 onUpdated()
             }
         }
@@ -269,6 +275,7 @@ object GalaxyBudsAncController {
         onStateChanged: () -> Unit
     ) {
         val key = deviceAddress.uppercase(Locale.ROOT)
+        lastUserCommandAt[key] = System.currentTimeMillis()
         cachedModes[key] = targetMode
         onStateChanged()
 
@@ -280,7 +287,9 @@ object GalaxyBudsAncController {
                 cachedStatuses[key] = st
                 changed = true
             }
-            val confirmed = result.confirmedMode ?: result.status?.noiseMode
+            // Only an explicit post-command NOISE_CONTROLS_UPDATE ack may override the requested
+            // mode — never fall back to the pre-command EXTENDED_STATUS_UPDATED burst.
+            val confirmed = result.confirmedMode
             if (confirmed != null && confirmed != cachedModes[key]) {
                 cachedModes[key] = confirmed
                 changed = true
@@ -334,7 +343,7 @@ object GalaxyBudsAncController {
         val packet = GalaxyBudsSppProtocol.encodeNoiseControlPacket(targetMode)
 
         for (uuid in SPP_UUIDS) {
-            val result = runRfcommExchange(device, uuid, packetToSend = packet, readTimeoutMs = 320L)
+            val result = runRfcommExchange(device, uuid, packetToSend = packet, readTimeoutMs = 520L)
             if (result.sent) {
                 Log.d(TAG, "Sent Galaxy Buds mode=$targetMode via UUID=$uuid (confirmed=${result.confirmedMode})")
                 return result
@@ -360,15 +369,30 @@ object GalaxyBudsAncController {
             try {
                 socket = factory()
                 socket.connect()
+                val input = socket.inputStream
+                var status: GalaxyBudsSppStatus? = null
+
                 if (packetToSend != null) {
+                    // Wait briefly and drain any pre-command handshake / EXTENDED_STATUS_UPDATED
+                    // burst so we do not mistake pre-command state for a post-command ack.
+                    Thread.sleep(80L)
+                    val preBuf = ByteArray(1024)
+                    var preRead = 0
+                    while (input.available() > 0 && preRead < preBuf.size) {
+                        val n = input.read(preBuf, preRead, minOf(input.available(), preBuf.size - preRead))
+                        if (n <= 0) break
+                        preRead += n
+                    }
+                    if (preRead > 0) {
+                        status = GalaxyBudsSppProtocol.tryParseStatusUpdate(preBuf, preRead)
+                    }
+
                     val out = socket.outputStream
                     out.write(packetToSend)
                     out.flush()
                 }
 
                 var confirmed: GalaxyBudsNoiseMode? = null
-                var status: GalaxyBudsSppStatus? = null
-                val input = socket.inputStream
                 val deadline = System.currentTimeMillis() + readTimeoutMs
                 val accumulator = ByteArray(1024)
                 var totalRead = 0
@@ -378,7 +402,7 @@ object GalaxyBudsAncController {
                         val read = input.read(accumulator, totalRead, minOf(avail, accumulator.size - totalRead))
                         if (read > 0) {
                             totalRead += read
-                            if (status == null) {
+                            if (packetToSend == null && status == null) {
                                 status = GalaxyBudsSppProtocol.tryParseStatusUpdate(accumulator, totalRead)
                             }
                             if (confirmed == null) {

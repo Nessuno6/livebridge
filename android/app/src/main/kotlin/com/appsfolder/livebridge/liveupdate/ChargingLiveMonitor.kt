@@ -17,10 +17,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.appsfolder.livebridge.R
-import com.appsfolder.livebridge.ui.nowbar.NowBarPopupActivity
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -47,8 +43,6 @@ object ChargingLiveMonitor {
     private var isCurrentlyCharging = false
     private var appContext: Context? = null
     private var posted = false
-    private val _latestSnapshot = MutableStateFlow<ChargingSnapshot?>(null)
-    val latestSnapshot: StateFlow<ChargingSnapshot?> = _latestSnapshot.asStateFlow()
 
     private val pollRunnable = object : Runnable {
         override fun run() {
@@ -146,7 +140,6 @@ object ChargingLiveMonitor {
         synchronized(lock) {
             val wasCharging = isCurrentlyCharging
             isCurrentlyCharging = true
-            _latestSnapshot.value = snapshot
             if (registered && !wasCharging) {
                 mainHandler.removeCallbacks(pollRunnable)
                 mainHandler.postDelayed(pollRunnable, POLL_INTERVAL_MS)
@@ -258,7 +251,6 @@ object ChargingLiveMonitor {
             .setContentTitle(title)
             .setContentText(subtitle)
             .setShortCriticalText(chipText)
-            .setContentIntent(NowBarPopupActivity.createChargingPendingIntent(context))
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -300,7 +292,6 @@ object ChargingLiveMonitor {
     }
 
     private fun cancelLocked(context: Context) {
-        _latestSnapshot.value = null
         if (!posted) return
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID) }
         posted = false
