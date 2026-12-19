@@ -80,6 +80,10 @@ data class LiveBridgeUiState(
     val smartExternalDevicesEnabled: Boolean = true,
     val ignoreDebuggingDevices: Boolean = false,
     val accessoryBatteryLiveEnabled: Boolean = true,
+    val accessoryBatteryBudsEnabled: Boolean = true,
+    val accessoryBatteryWatchesEnabled: Boolean = true,
+    val accessoryBatteryOtherEnabled: Boolean = true,
+    val chargingLiveEnabled: Boolean = true,
     val networkSpeedEnabled: Boolean = false,
     val networkSpeedHideWhenLocked: Boolean = false,
     val networkSpeedThresholdBytesPerSec: Long = 0L,
@@ -213,6 +217,10 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 smartExternalDevicesEnabled = prefs.getSmartExternalDevicesEnabled(),
                 ignoreDebuggingDevices = prefs.getSmartExternalDevicesIgnoreDebugging(),
                 accessoryBatteryLiveEnabled = prefs.getAccessoryBatteryLiveEnabled(),
+                accessoryBatteryBudsEnabled = prefs.getAccessoryBatteryBudsEnabled(),
+                accessoryBatteryWatchesEnabled = prefs.getAccessoryBatteryWatchesEnabled(),
+                accessoryBatteryOtherEnabled = prefs.getAccessoryBatteryOtherEnabled(),
+                chargingLiveEnabled = prefs.getChargingLiveEnabled(),
                 networkSpeedEnabled = prefs.getNetworkSpeedEnabled(),
                 networkSpeedHideWhenLocked = prefs.getNetworkSpeedHideWhenLocked(),
                 networkSpeedThresholdBytesPerSec = prefs.getNetworkSpeedMinThresholdBytesPerSecond(),
@@ -465,6 +473,30 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
         repo.prefs.setAccessoryBatteryLiveEnabled(v)
         _uiState.update { it.copy(accessoryBatteryLiveEnabled = v) }
         com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(getApplication())
+    }
+
+    fun setAccessoryBatteryBudsEnabled(v: Boolean) {
+        repo.prefs.setAccessoryBatteryBudsEnabled(v)
+        _uiState.update { it.copy(accessoryBatteryBudsEnabled = v) }
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(getApplication())
+    }
+
+    fun setAccessoryBatteryWatchesEnabled(v: Boolean) {
+        repo.prefs.setAccessoryBatteryWatchesEnabled(v)
+        _uiState.update { it.copy(accessoryBatteryWatchesEnabled = v) }
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(getApplication())
+    }
+
+    fun setAccessoryBatteryOtherEnabled(v: Boolean) {
+        repo.prefs.setAccessoryBatteryOtherEnabled(v)
+        _uiState.update { it.copy(accessoryBatteryOtherEnabled = v) }
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(getApplication())
+    }
+
+    fun setChargingLiveEnabled(v: Boolean) {
+        repo.prefs.setChargingLiveEnabled(v)
+        _uiState.update { it.copy(chargingLiveEnabled = v) }
+        com.appsfolder.livebridge.liveupdate.ChargingLiveMonitor.syncNow(getApplication())
     }
 
     fun setNetworkSpeedEnabled(v: Boolean) {

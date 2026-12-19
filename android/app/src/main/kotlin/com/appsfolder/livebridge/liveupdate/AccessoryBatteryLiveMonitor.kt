@@ -3,6 +3,7 @@ package com.appsfolder.livebridge.liveupdate
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
@@ -13,23 +14,46 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.appsfolder.livebridge.R
+import com.appsfolder.livebridge.ui.nowbar.NowBarPopupActivity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
 import java.util.concurrent.Executors
 
+data class AccessoryLiveSnapshot(
+    val deviceAddress: String,
+    val displayName: String,
+    val subtitle: String,
+    val detailText: String,
+    val iconRes: Int,
+    val accentColor: Int,
+    val percentForColor: Int,
+    val leftPercent: Int?,
+    val rightPercent: Int?,
+    val casePercent: Int?,
+    val combinedPercent: Int?,
+    val showAncControls: Boolean
+)
+
 /**
- * Monitors connected Bluetooth accessories (Galaxy Buds with Left/Right/Together/Case differentiation,
- * headsets, and Galaxy Watch via Shizuku) and maintains live Now Bar (Promoted Ongoing) battery chips.
+ * Monitors connected Bluetooth accessories (Galaxy Buds with Left/Right/Case bars + live Off/ANC
+ * control, headsets, and Galaxy Watch via Shizuku) and maintains live Now Bar (Promoted Ongoing)
+ * battery chips and Samsung One UI expanded Now Bar cards.
  */
 object AccessoryBatteryLiveMonitor {
 
@@ -47,6 +71,8 @@ object AccessoryBatteryLiveMonitor {
     private var appContext: Context? = null
     private val activeNotifIds = mutableMapOf<String, Int>()
     private val cachedLevels = mutableMapOf<String, Int>()
+    private val _activeAccessories = MutableStateFlow<Map<String, AccessoryLiveSnapshot>>(emptyMap())
+    val activeAccessories: StateFlow<Map<String, AccessoryLiveSnapshot>> = _activeAccessories.asStateFlow()
 
     private val shizukuPermissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == SHIZUKU_PERMISSION_REQUEST_CODE && grantResult == PackageManager.PERMISSION_GRANTED) {
@@ -87,6 +113,7 @@ object AccessoryBatteryLiveMonitor {
                         synchronized(lock) {
                             cachedLevels.remove(device.address)
                         }
+                        GalaxyBudsAncController.clearDevice(device.address)
                     }
                     syncNow(context.applicationContext)
                 }
@@ -189,7 +216,7 @@ object AccessoryBatteryLiveMonitor {
             return
         }
 
-        val devices = readConnectedBatteryDevices(ctx)
+        val devices = readConnectedBatteryDevices(ctx, prefs)
         val activeKeys = devices.mapTo(mutableSetOf()) { it.key }
 
         synchronized(lock) {
@@ -201,37 +228,73 @@ object AccessoryBatteryLiveMonitor {
                 }
             }
 
-            if (devices.isEmpty()) return
+            if (devices.isEmpty()) {
+                _activeAccessories.value = emptyMap()
+                return
+            }
 
             LiveUpdateNotifier.ensureChannel(ctx)
+            val snapshots = LinkedHashMap<String, AccessoryLiveSnapshot>(devices.size)
             for (info in devices) {
                 val notifId = activeNotifIds.getOrPut(info.key) {
                     NOTIF_ID_BASE + ((info.key.hashCode() and 0x7FFFFFFF) % 10_000)
                 }
-                postBatteryNotification(ctx, manager, notifId, info)
+                val accentColor = resolveAccentColor(info)
+                val showAncControls = info.isBuds && GalaxyBudsAncController.isGalaxyBudsName(info.displayName)
+                snapshots[info.deviceAddress] = AccessoryLiveSnapshot(
+                    deviceAddress = info.deviceAddress,
+                    displayName = info.displayName,
+                    subtitle = info.subtitle,
+                    detailText = info.detailText,
+                    iconRes = info.iconRes,
+                    accentColor = accentColor,
+                    percentForColor = info.percentForColor,
+                    leftPercent = info.leftPercent,
+                    rightPercent = info.rightPercent,
+                    casePercent = info.casePercent,
+                    combinedPercent = info.combinedPercent,
+                    showAncControls = showAncControls
+                )
+                postBatteryNotification(ctx, manager, notifId, info, accentColor, showAncControls)
             }
+            _activeAccessories.value = snapshots
         }
     }
 
     private data class ConnectedAccessoryBattery(
         val key: String,
+        val deviceAddress: String,
         val displayName: String,
         val chipText: String,
         val detailText: String,
+        val subtitle: String,
         val percentForColor: Int,
         val charging: Boolean,
-        val iconRes: Int
+        val iconRes: Int,
+        val isBuds: Boolean,
+        val leftPercent: Int? = null,
+        val rightPercent: Int? = null,
+        val casePercent: Int? = null,
+        val combinedPercent: Int? = null
     )
 
     @SuppressLint("MissingPermission")
-    private fun readConnectedBatteryDevices(context: Context): List<ConnectedAccessoryBattery> {
+    private fun readConnectedBatteryDevices(
+        context: Context,
+        prefs: ConverterPrefs
+    ): List<ConnectedAccessoryBattery> {
+        val allowBuds = prefs.getAccessoryBatteryBudsEnabled()
+        val allowWatches = prefs.getAccessoryBatteryWatchesEnabled()
+        val allowOther = prefs.getAccessoryBatteryOtherEnabled()
+        if (!allowBuds && !allowWatches && !allowOther) return emptyList()
+
         val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return emptyList()
         val adapter = bm.adapter ?: return emptyList()
         if (!adapter.isEnabled) return emptyList()
 
         val bonded = runCatching { adapter.bondedDevices }.getOrNull().orEmpty()
         val connectedDevices = bonded.filter { isDeviceConnected(it) }
-        val widgetSnapshots = if (hasShizukuPermission()) {
+        val widgetSnapshots = if ((allowBuds || allowWatches) && hasShizukuPermission()) {
             readSamsungBatteryWidgetViaShizuku()
         } else {
             emptyMap()
@@ -242,59 +305,87 @@ object AccessoryBatteryLiveMonitor {
         for (device in connectedDevices) {
             val rawName = runCatching { device.name }.getOrNull()?.trim().orEmpty()
             if (rawName.isBlank()) continue
+            val category = AccessoryBatteryPolicy.classifyCategory(rawName)
+            val categoryAllowed = when (category) {
+                AccessoryBatteryPolicy.AccessoryCategory.BUDS -> allowBuds
+                AccessoryBatteryPolicy.AccessoryCategory.WATCH -> allowWatches
+                AccessoryBatteryPolicy.AccessoryCategory.OTHER -> allowOther
+            }
+            if (!categoryAllowed) continue
             val compact = compactDeviceLabel(rawName)
             val macSuffix = device.address.takeLast(5).uppercase(Locale.ROOT)
             val widgetGroup = widgetSnapshots[macSuffix]
+            val isBuds = category == AccessoryBatteryPolicy.AccessoryCategory.BUDS
+            val isGalaxyBuds = isBuds && GalaxyBudsAncController.isGalaxyBudsName(rawName)
+            val sppStatus = if (isGalaxyBuds) GalaxyBudsAncController.getCachedStatus(device.address) else null
 
-            // 1) Samsung BatteryWidget snapshot via Shizuku (supports Watch7 + Buds L/R/Together/Case!)
-            if (widgetGroup != null) {
-                if (widgetGroup.left != null || widgetGroup.right != null) {
-                    val split = BudsSplitBattery(
-                        left = widgetGroup.left,
-                        right = widgetGroup.right,
-                        cradle = widgetGroup.cradle
-                    )
-                    val formatted = AccessoryBatteryPolicy.formatBudsBatteryDisplay(compact, split)
-                    val chargingSuffix = if (widgetGroup.charging) " ⚡" else ""
-                    val iconRes = when {
-                        widgetGroup.charging -> R.drawable.oui_nowbar_battery_charging_icon
-                        widgetGroup.left != null && widgetGroup.right != null -> R.drawable.oui_systemui_ic_buds4_pair_solid
-                        widgetGroup.right != null -> R.drawable.oui_systemui_ic_buds4_right_solid
-                        else -> R.drawable.oui_systemui_ic_buds4_solid
-                    }
-                    result += ConnectedAccessoryBattery(
-                        key = device.address,
-                        displayName = rawName,
-                        chipText = "${formatted.first}$chargingSuffix",
-                        detailText = if (widgetGroup.charging) "Charging · ${formatted.second}" else formatted.second,
-                        percentForColor = split.effectiveMinPercent() ?: 50,
-                        charging = widgetGroup.charging,
-                        iconRes = iconRes
-                    )
-                    continue
+            // 1) Split Left/Right from Samsung BatteryWidget (Shizuku) OR Galaxy Buds SPP EXTENDED_STATUS_UPDATED
+            val resolvedLeft = widgetGroup?.left ?: sppStatus?.leftPercent
+            val resolvedRight = widgetGroup?.right ?: sppStatus?.rightPercent
+            val resolvedCase = widgetGroup?.cradle ?: sppStatus?.casePercent
+            val resolvedCharging = widgetGroup?.charging == true
+
+            if (isGalaxyBuds && (resolvedLeft == null || resolvedRight == null)) {
+                GalaxyBudsAncController.maybePollStatusAsync(context, device.address) {
+                    syncNow(context)
                 }
+            }
+
+            if (resolvedLeft != null || resolvedRight != null) {
+                val split = BudsSplitBattery(
+                    left = resolvedLeft,
+                    right = resolvedRight,
+                    cradle = resolvedCase
+                )
+                val formatted = AccessoryBatteryPolicy.formatBudsBatteryDisplay(compact, split)
+                val chargingSuffix = if (resolvedCharging) " ⚡" else ""
+                val iconRes = when {
+                    resolvedLeft != null && resolvedRight != null -> R.drawable.oui_systemui_ic_buds4_pair_solid
+                    resolvedRight != null -> R.drawable.oui_systemui_ic_buds4_right_solid
+                    else -> R.drawable.oui_systemui_ic_buds4_solid
+                }
+                result += ConnectedAccessoryBattery(
+                    key = device.address,
+                    deviceAddress = device.address,
+                    displayName = rawName,
+                    chipText = "${formatted.first}$chargingSuffix",
+                    detailText = if (resolvedCharging) "Charging · ${formatted.second}" else formatted.second,
+                    subtitle = formatSubtitle(context, rawName, resolvedCharging, isBuds = true),
+                    percentForColor = split.effectiveMinPercent() ?: 50,
+                    charging = resolvedCharging,
+                    iconRes = iconRes,
+                    isBuds = true,
+                    leftPercent = resolvedLeft,
+                    rightPercent = resolvedRight,
+                    casePercent = resolvedCase
+                )
+                continue
+            }
+
+            if (widgetGroup != null) {
                 val combined = widgetGroup.combined
                 if (combined != null) {
-                    val casePart = widgetGroup.cradle?.let { " · Case $it%" }.orEmpty()
+                    val casePart = resolvedCase?.let { " · Case $it%" }.orEmpty()
                     val chargingSuffix = if (widgetGroup.charging) " ⚡" else ""
                     val detail = if (widgetGroup.charging) {
                         "Charging $combined%$casePart"
                     } else {
                         "Battery $combined%$casePart"
                     }
-                    val iconRes = if (widgetGroup.charging) {
-                        R.drawable.oui_nowbar_battery_charging_icon
-                    } else {
-                        pickIconRes(rawName, isPair = true)
-                    }
+                    val iconRes = pickIconRes(rawName, isPair = true)
                     result += ConnectedAccessoryBattery(
                         key = device.address,
+                        deviceAddress = device.address,
                         displayName = rawName,
                         chipText = "$compact $combined%$chargingSuffix",
                         detailText = detail,
+                        subtitle = formatSubtitle(context, rawName, widgetGroup.charging, isBuds = isBuds),
                         percentForColor = combined,
                         charging = widgetGroup.charging,
-                        iconRes = iconRes
+                        iconRes = iconRes,
+                        isBuds = isBuds,
+                        casePercent = resolvedCase,
+                        combinedPercent = combined
                     )
                     continue
                 }
@@ -306,12 +397,16 @@ object AccessoryBatteryLiveMonitor {
             if (hfpLevel != null) {
                 result += ConnectedAccessoryBattery(
                     key = device.address,
+                    deviceAddress = device.address,
                     displayName = rawName,
                     chipText = "$compact $hfpLevel%",
                     detailText = "Battery $hfpLevel%",
+                    subtitle = formatSubtitle(context, rawName, charging = false, isBuds = isBuds),
                     percentForColor = hfpLevel,
                     charging = false,
-                    iconRes = pickIconRes(rawName, isPair = true)
+                    iconRes = pickIconRes(rawName, isPair = true),
+                    isBuds = isBuds,
+                    combinedPercent = hfpLevel
                 )
             }
         }
@@ -371,10 +466,37 @@ object AccessoryBatteryLiveMonitor {
         return if (candidate.length <= 12) candidate else candidate.take(12).trimEnd()
     }
 
+    private fun isBudsDevice(deviceName: String): Boolean {
+        return AccessoryBatteryPolicy.classifyCategory(deviceName) == AccessoryBatteryPolicy.AccessoryCategory.BUDS
+    }
+
+    private fun formatSubtitle(
+        context: Context,
+        deviceName: String,
+        charging: Boolean,
+        isBuds: Boolean
+    ): String {
+        val lower = deviceName.lowercase(Locale.ROOT)
+        val kind = when {
+            isBuds -> NativeAppStrings.text(context, "Earbuds", "Наушники", "Auriculares", "Ohrhörer", "Kulaklık")
+            lower.contains("watch") || lower.contains("orologio") ->
+                NativeAppStrings.text(context, "Watch", "Часы", "Reloj", "Uhr", "Saat")
+            lower.contains("headset") || lower.contains("headphone") || lower.contains("cuffi") ->
+                NativeAppStrings.text(context, "Headphones", "Наушники", "Auriculares", "Kopfhörer", "Kulaklık")
+            else -> NativeAppStrings.text(context, "Bluetooth", "Bluetooth", "Bluetooth", "Bluetooth", "Bluetooth")
+        }
+        val state = if (charging) {
+            NativeAppStrings.text(context, "Charging", "Зарядка", "Cargando", "Wird geladen", "Şarj oluyor")
+        } else {
+            NativeAppStrings.text(context, "Connected", "Подключено", "Conectado", "Verbunden", "Bağlandı")
+        }
+        return "$kind · $state"
+    }
+
     private fun pickIconRes(deviceName: String, isPair: Boolean): Int {
         val lower = deviceName.lowercase(Locale.ROOT)
         return when {
-            lower.contains("buds") || lower.contains("earbud") || lower.contains("airpod") || lower.contains("auricolar") ->
+            isBudsDevice(deviceName) ->
                 if (isPair) R.drawable.oui_systemui_ic_buds4_pair_solid else R.drawable.oui_systemui_ic_buds4_solid
             lower.contains("watch") || lower.contains("orologio") ->
                 R.drawable.oui_list_ic_wearable
@@ -385,21 +507,135 @@ object AccessoryBatteryLiveMonitor {
         }
     }
 
+    private fun buildAncPendingIntent(
+        context: Context,
+        deviceAddress: String,
+        targetMode: GalaxyBudsNoiseMode
+    ): PendingIntent {
+        val intent = Intent(context, BudsAncActionReceiver::class.java).apply {
+            action = BudsAncActionReceiver.ACTION_SET_BUDS_NOISE_CONTROL
+            putExtra(BudsAncActionReceiver.EXTRA_DEVICE_ADDRESS, deviceAddress)
+            putExtra(BudsAncActionReceiver.EXTRA_NOISE_MODE, targetMode.name)
+        }
+        val requestCode = ((deviceAddress.hashCode() * 31) + targetMode.ordinal) and 0x7FFFFFFF
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun buildExpandedRemoteViews(
+        context: Context,
+        info: ConnectedAccessoryBattery,
+        ancMode: GalaxyBudsNoiseMode
+    ): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.nowbar_buds_expanded)
+        rv.setImageViewResource(R.id.buds_card_icon, info.iconRes)
+        rv.setTextViewText(R.id.buds_card_title, info.displayName)
+        rv.setTextViewText(R.id.buds_card_subtitle, info.subtitle)
+
+        val leftLabel = NativeAppStrings.text(context, "Left", "Левый", "Izq.", "Links", "Sol")
+        val rightLabel = NativeAppStrings.text(context, "Right", "Правый", "Der.", "Rechts", "Sağ")
+        val caseLabel = NativeAppStrings.text(context, "Case", "Кейс", "Estuche", "Case", "Kutu")
+        val batteryLabel = NativeAppStrings.text(context, "Battery", "Заряд", "Batería", "Akku", "Pil")
+        val offLabel = NativeAppStrings.text(context, "Off", "Выкл", "Desact.", "Aus", "Kapalı")
+
+        val hasSplit = info.leftPercent != null || info.rightPercent != null
+        if (hasSplit) {
+            rv.setViewVisibility(R.id.buds_row_single, View.GONE)
+            if (info.leftPercent != null) {
+                rv.setViewVisibility(R.id.buds_row_left, View.VISIBLE)
+                rv.setTextViewText(R.id.buds_label_left, leftLabel)
+                rv.setProgressBar(R.id.buds_progress_left, 100, info.leftPercent.coerceIn(0, 100), false)
+                rv.setTextViewText(R.id.buds_percent_left, "${info.leftPercent}%")
+            } else {
+                rv.setViewVisibility(R.id.buds_row_left, View.GONE)
+            }
+            if (info.rightPercent != null) {
+                rv.setViewVisibility(R.id.buds_row_right, View.VISIBLE)
+                rv.setTextViewText(R.id.buds_label_right, rightLabel)
+                rv.setProgressBar(R.id.buds_progress_right, 100, info.rightPercent.coerceIn(0, 100), false)
+                rv.setTextViewText(R.id.buds_percent_right, "${info.rightPercent}%")
+            } else {
+                rv.setViewVisibility(R.id.buds_row_right, View.GONE)
+            }
+        } else {
+            rv.setViewVisibility(R.id.buds_row_left, View.GONE)
+            rv.setViewVisibility(R.id.buds_row_right, View.GONE)
+            val pct = info.combinedPercent ?: info.percentForColor
+            rv.setViewVisibility(R.id.buds_row_single, View.VISIBLE)
+            rv.setTextViewText(R.id.buds_label_single, batteryLabel)
+            rv.setProgressBar(R.id.buds_progress_single, 100, pct.coerceIn(0, 100), false)
+            rv.setTextViewText(R.id.buds_percent_single, "$pct%")
+        }
+
+        if (info.casePercent != null) {
+            rv.setViewVisibility(R.id.buds_row_case, View.VISIBLE)
+            rv.setTextViewText(R.id.buds_label_case, caseLabel)
+            rv.setProgressBar(R.id.buds_progress_case, 100, info.casePercent.coerceIn(0, 100), false)
+            rv.setTextViewText(R.id.buds_percent_case, "${info.casePercent}%")
+        } else {
+            rv.setViewVisibility(R.id.buds_row_case, View.GONE)
+        }
+
+        val showAncControls = info.isBuds && GalaxyBudsAncController.isGalaxyBudsName(info.displayName)
+        if (showAncControls) {
+            rv.setViewVisibility(R.id.buds_anc_segment_container, View.VISIBLE)
+            rv.setTextViewText(R.id.buds_btn_off, offLabel)
+            rv.setTextViewText(R.id.buds_btn_anc, "ANC")
+            val ancActive = ancMode.isAncActive
+            rv.setInt(
+                R.id.buds_btn_off,
+                "setBackgroundResource",
+                if (!ancActive) R.drawable.bg_nowbar_segment_active else android.R.color.transparent
+            )
+            rv.setInt(
+                R.id.buds_btn_anc,
+                "setBackgroundResource",
+                if (ancActive) R.drawable.bg_nowbar_segment_active else android.R.color.transparent
+            )
+            rv.setOnClickPendingIntent(
+                R.id.buds_btn_off,
+                buildAncPendingIntent(context, info.deviceAddress, GalaxyBudsNoiseMode.OFF)
+            )
+            rv.setOnClickPendingIntent(
+                R.id.buds_btn_anc,
+                buildAncPendingIntent(context, info.deviceAddress, GalaxyBudsNoiseMode.ANC)
+            )
+        } else {
+            rv.setViewVisibility(R.id.buds_anc_segment_container, View.GONE)
+        }
+
+        return rv
+    }
+
+    private fun resolveAccentColor(info: ConnectedAccessoryBattery): Int = when {
+        info.charging -> Color.parseColor("#25B871")
+        info.percentForColor <= 15 -> Color.parseColor("#E8453C")
+        info.percentForColor <= 25 -> Color.parseColor("#F59E1B")
+        else -> Color.parseColor("#387AFF")
+    }
+
     @SuppressLint("MissingPermission")
     private fun postBatteryNotification(
         context: Context,
         manager: NotificationManagerCompat,
         notifId: Int,
-        info: ConnectedAccessoryBattery
+        info: ConnectedAccessoryBattery,
+        accentColor: Int,
+        showAncControls: Boolean
     ) {
-        val accentColor = when {
-            info.charging -> Color.parseColor("#25B871")
-            info.percentForColor <= 15 -> Color.parseColor("#E8453C")
-            info.percentForColor <= 25 -> Color.parseColor("#F59E1B")
-            else -> Color.parseColor("#387AFF")
+        val ancMode = GalaxyBudsAncController.getMode(info.deviceAddress)
+        val isSamsung = DeviceProps.isSamsung()
+        val progressPercent = when {
+            info.leftPercent != null && info.rightPercent != null ->
+                ((info.leftPercent + info.rightPercent) / 2).coerceIn(0, 100)
+            else -> info.percentForColor.coerceIn(0, 100)
         }
 
-        val notification = NotificationCompat.Builder(
+        val builder = NotificationCompat.Builder(
             context,
             "livebridge_network_connections"
         )
@@ -407,6 +643,7 @@ object AccessoryBatteryLiveMonitor {
             .setContentTitle(info.displayName)
             .setContentText(info.detailText)
             .setShortCriticalText(info.chipText)
+            .setContentIntent(NowBarPopupActivity.createAccessoryPendingIntent(context, info.deviceAddress))
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -420,17 +657,62 @@ object AccessoryBatteryLiveMonitor {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setColor(accentColor)
+            .setProgress(100, progressPercent, false)
+            .setStyle(
+                NotificationCompat.ProgressStyle()
+                    .setProgress(progressPercent)
+                    .setStyledByProgress(true)
+            )
             .setRequestPromotedOngoing(true)
-            .build()
+
+        // Standard Off / ANC actions keep notification shade interactive AND stay AOSP-promotable.
+        if (showAncControls) {
+            val offLabel = NativeAppStrings.text(context, "Off", "Выкл", "Desact.", "Aus", "Kapalı")
+            builder.addAction(
+                NotificationCompat.Action.Builder(
+                    0,
+                    if (!ancMode.isAncActive) "● $offLabel" else offLabel,
+                    buildAncPendingIntent(context, info.deviceAddress, GalaxyBudsNoiseMode.OFF)
+                ).build()
+            )
+            builder.addAction(
+                NotificationCompat.Action.Builder(
+                    0,
+                    if (ancMode.isAncActive) "● ANC" else "ANC",
+                    buildAncPendingIntent(context, info.deviceAddress, GalaxyBudsNoiseMode.ANC)
+                ).build()
+            )
+        }
+
+        if (isSamsung) {
+            // IMPORTANT for Samsung One UI 9 (API 36/37):
+            // 1) Do NOT call setCustomBigContentView() — strips FLAG_PROMOTED_ONGOING.
+            // 2) Do NOT set android.ongoingActivityNoti.style=1 or nowbarRemoteView:
+            //    - style=1 routes into Samsung's legacy OA constructor which ignores nowbarExpandRemoteView.
+            //    - nowbarRemoteView draws on top of Samsung's native lockscreen pill causing overlapping text.
+            //    - Leaving native promoted Ongoing (style=0) with android.showSmallIcon=true replaces the
+            //      app launcher icon on the left with the tinted Buds squircle AND loads nowbarExpandRemoteView.
+            val expandedViews = buildExpandedRemoteViews(context, info, ancMode)
+            val extras = Bundle().apply {
+                putBoolean("android.showSmallIcon", true)
+                putParcelable("android.ongoingActivityNoti.nowbarExpandRemoteView", expandedViews)
+                putInt("android.ongoingActivityNoti.chipBgColor", accentColor)
+                putInt("android.ongoingActivityNoti.progress", progressPercent)
+                putInt("android.ongoingActivityNoti.progressMax", 100)
+                putInt("android.ongoingActivityNoti.progressSegments.progressColor", accentColor)
+            }
+            builder.addExtras(extras)
+        }
 
         runCatching {
-            manager.notify(notifId, notification)
+            manager.notify(notifId, builder.build())
         }.onFailure {
             Log.w(TAG, "Failed to post accessory battery live update for ${info.displayName}", it)
         }
     }
 
     private fun cancelAllLocked(context: Context) {
+        _activeAccessories.value = emptyMap()
         if (activeNotifIds.isEmpty()) return
         val manager = NotificationManagerCompat.from(context)
         activeNotifIds.values.forEach { id ->

@@ -1,7 +1,6 @@
 package com.appsfolder.livebridge.liveupdate
 
 import java.util.Locale
-import kotlin.math.abs
 
 internal data class BudsSplitBattery(
     val left: Int?,
@@ -141,12 +140,8 @@ internal object AccessoryBatteryPolicy {
         val c = split.cradle
         val casePart = if (c != null) " · Case $c%" else ""
         return when {
-            l != null && r != null && abs(l - r) <= 5 -> {
-                val together = minOf(l, r)
-                "$compactName $together%" to "L $l% · R $r%$casePart"
-            }
             l != null && r != null -> {
-                "L $l% R $r%" to "Left $l% · Right $r%$casePart"
+                "L $l% · R $r%" to "Left $l% · Right $r%$casePart"
             }
             l != null -> {
                 "L $l%" to "Left $l%$casePart"
@@ -193,5 +188,35 @@ internal object AccessoryBatteryPolicy {
             }
         }
         return map
+    }
+
+    enum class AccessoryCategory {
+        BUDS,
+        WATCH,
+        OTHER
+    }
+
+    fun classifyCategory(deviceName: String): AccessoryCategory {
+        val lower = deviceName.lowercase(Locale.ROOT)
+        if (
+            lower.contains("buds") ||
+            lower.contains("earbud") ||
+            lower.contains("airpod") ||
+            lower.contains("auricolar")
+        ) {
+            return AccessoryCategory.BUDS
+        }
+        if (
+            lower.contains("watch") ||
+            lower.contains("orologio") ||
+            lower.contains("gear s") ||
+            lower.contains("galaxy fit") ||
+            lower.contains("mi band") ||
+            lower.contains("smartband") ||
+            lower.contains("wear os")
+        ) {
+            return AccessoryCategory.WATCH
+        }
+        return AccessoryCategory.OTHER
     }
 }

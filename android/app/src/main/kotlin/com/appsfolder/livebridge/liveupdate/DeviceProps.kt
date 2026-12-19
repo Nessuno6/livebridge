@@ -10,6 +10,11 @@ object DeviceProps {
         "ro.product.vendor.marketname"
     )
 
+    fun isSamsung(): Boolean {
+        return Build.MANUFACTURER.equals("samsung", ignoreCase = true) ||
+            Build.BRAND.equals("samsung", ignoreCase = true)
+    }
+
     fun marketName(): String {
         for (k in marketNameKeys) {
             val res = readSystemProperty(k)

@@ -750,6 +750,7 @@ fun RulesNetworkConnectionsScreen(
                     summary = s.ignoreDebuggingDevicesDescription,
                     leadingIcon = painterResource(R.drawable.oui_custom_code),
                     enabled = state.smartExternalDevicesEnabled,
+                    showDivider = false,
                     trailing = {
                         OneUiSwitch(
                             checked = state.ignoreDebuggingDevices,
@@ -759,6 +760,12 @@ fun RulesNetworkConnectionsScreen(
                     },
                     onClick = { viewModel.setIgnoreDebuggingDevices(!state.ignoreDebuggingDevices) }
                 )
+            }
+        }
+
+        item(key = "net-accessory-battery-card") {
+            Spacer(Modifier.height(12.dp))
+            OneUiCardGroup {
                 OneUiListRow(
                     title = s.accessoryBatteryLiveTitle,
                     summary = s.accessoryBatteryLiveDescription,
@@ -771,8 +778,51 @@ fun RulesNetworkConnectionsScreen(
                     },
                     onClick = { toggleAccessoryBattery(!state.accessoryBatteryLiveEnabled) }
                 )
+                OneUiListRow(
+                    title = s.accessoryBatteryBudsTitle,
+                    summary = s.accessoryBatteryBudsDescription,
+                    leadingIcon = painterResource(R.drawable.oui_list_ic_true_wireless_earbuds),
+                    enabled = state.accessoryBatteryLiveEnabled,
+                    trailing = {
+                        OneUiSwitch(
+                            checked = state.accessoryBatteryBudsEnabled,
+                            enabled = state.accessoryBatteryLiveEnabled,
+                            onCheckedChange = viewModel::setAccessoryBatteryBudsEnabled
+                        )
+                    },
+                    onClick = { viewModel.setAccessoryBatteryBudsEnabled(!state.accessoryBatteryBudsEnabled) }
+                )
+                OneUiListRow(
+                    title = s.accessoryBatteryWatchesTitle,
+                    summary = s.accessoryBatteryWatchesDescription,
+                    leadingIcon = painterResource(R.drawable.oui_list_ic_wearable),
+                    enabled = state.accessoryBatteryLiveEnabled,
+                    trailing = {
+                        OneUiSwitch(
+                            checked = state.accessoryBatteryWatchesEnabled,
+                            enabled = state.accessoryBatteryLiveEnabled,
+                            onCheckedChange = viewModel::setAccessoryBatteryWatchesEnabled
+                        )
+                    },
+                    onClick = { viewModel.setAccessoryBatteryWatchesEnabled(!state.accessoryBatteryWatchesEnabled) }
+                )
+                OneUiListRow(
+                    title = s.accessoryBatteryOtherTitle,
+                    summary = s.accessoryBatteryOtherDescription,
+                    leadingIcon = painterResource(R.drawable.oui_ic_audio_bluetooth),
+                    enabled = state.accessoryBatteryLiveEnabled,
+                    trailing = {
+                        OneUiSwitch(
+                            checked = state.accessoryBatteryOtherEnabled,
+                            enabled = state.accessoryBatteryLiveEnabled,
+                            onCheckedChange = viewModel::setAccessoryBatteryOtherEnabled
+                        )
+                    },
+                    onClick = { viewModel.setAccessoryBatteryOtherEnabled(!state.accessoryBatteryOtherEnabled) }
+                )
                 val shizukuAvailable = com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.isShizukuAvailable()
                 val shizukuGranted = com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.hasShizukuPermission()
+                val watchShizukuEnabled = state.accessoryBatteryLiveEnabled && state.accessoryBatteryWatchesEnabled
                 OneUiListRow(
                     title = "Watch battery via Shizuku",
                     value = when {
@@ -782,11 +832,30 @@ fun RulesNetworkConnectionsScreen(
                     },
                     summary = "Reads Galaxy Watch battery from Samsung Battery Widget via Shizuku.",
                     leadingIcon = painterResource(R.drawable.oui_list_ic_wearable),
-                    enabled = state.accessoryBatteryLiveEnabled,
+                    enabled = watchShizukuEnabled,
                     showDivider = false,
                     onClick = {
                         com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.requestShizukuPermission(context)
                     }
+                )
+            }
+        }
+
+        item(key = "net-charging-card") {
+            Spacer(Modifier.height(12.dp))
+            OneUiCardGroup {
+                OneUiListRow(
+                    title = s.chargingLiveTitle,
+                    summary = s.chargingLiveDescription,
+                    leadingIcon = painterResource(R.drawable.oui_ic_charging_noti),
+                    showDivider = false,
+                    trailing = {
+                        OneUiSwitch(
+                            checked = state.chargingLiveEnabled,
+                            onCheckedChange = viewModel::setChargingLiveEnabled
+                        )
+                    },
+                    onClick = { viewModel.setChargingLiveEnabled(!state.chargingLiveEnabled) }
                 )
             }
         }

@@ -636,6 +636,38 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_ACCESSORY_BATTERY_LIVE_ENABLED, value).apply()
     }
 
+    fun getAccessoryBatteryBudsEnabled(): Boolean {
+        return prefs.getBoolean(KEY_ACCESSORY_BATTERY_BUDS_ENABLED, true)
+    }
+
+    fun setAccessoryBatteryBudsEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_ACCESSORY_BATTERY_BUDS_ENABLED, value).apply()
+    }
+
+    fun getAccessoryBatteryWatchesEnabled(): Boolean {
+        return prefs.getBoolean(KEY_ACCESSORY_BATTERY_WATCHES_ENABLED, true)
+    }
+
+    fun setAccessoryBatteryWatchesEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_ACCESSORY_BATTERY_WATCHES_ENABLED, value).apply()
+    }
+
+    fun getAccessoryBatteryOtherEnabled(): Boolean {
+        return prefs.getBoolean(KEY_ACCESSORY_BATTERY_OTHER_ENABLED, true)
+    }
+
+    fun setAccessoryBatteryOtherEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_ACCESSORY_BATTERY_OTHER_ENABLED, value).apply()
+    }
+
+    fun getChargingLiveEnabled(): Boolean {
+        return prefs.getBoolean(KEY_CHARGING_LIVE_ENABLED, true)
+    }
+
+    fun setChargingLiveEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_CHARGING_LIVE_ENABLED, value).apply()
+    }
+
     fun getSmartVpnEnabled(): Boolean {
         return prefs.getBoolean(KEY_SMART_VPN_ENABLED, true)
     }
@@ -1009,6 +1041,10 @@ class ConverterPrefs(context: Context) {
                 getSmartExternalDevicesIgnoreDebugging()
             )
             .put("accessory_battery_live_enabled", getAccessoryBatteryLiveEnabled())
+            .put("accessory_battery_buds_enabled", getAccessoryBatteryBudsEnabled())
+            .put("accessory_battery_watches_enabled", getAccessoryBatteryWatchesEnabled())
+            .put("accessory_battery_other_enabled", getAccessoryBatteryOtherEnabled())
+            .put("charging_live_enabled", getChargingLiveEnabled())
             .put("smart_vpn_enabled", getSmartVpnEnabled())
             .put(
                 "smart_remove_original_message_enabled",
@@ -1118,6 +1154,14 @@ class ConverterPrefs(context: Context) {
             ?.let(::setSmartExternalDevicesIgnoreDebugging)
         bool(settings, "accessory_battery_live_enabled")
             ?.let(::setAccessoryBatteryLiveEnabled)
+        bool(settings, "accessory_battery_buds_enabled")
+            ?.let(::setAccessoryBatteryBudsEnabled)
+        bool(settings, "accessory_battery_watches_enabled")
+            ?.let(::setAccessoryBatteryWatchesEnabled)
+        bool(settings, "accessory_battery_other_enabled")
+            ?.let(::setAccessoryBatteryOtherEnabled)
+        bool(settings, "charging_live_enabled")
+            ?.let(::setChargingLiveEnabled)
         bool(settings, "smart_vpn_enabled")?.let(::setSmartVpnEnabled)
         bool(settings, "smart_remove_original_message_enabled")
             ?.let(::setSmartRemoveOriginalMessageEnabled)
@@ -1362,6 +1406,14 @@ class ConverterPrefs(context: Context) {
             "smart_external_devices_ignore_debugging"
         private const val KEY_ACCESSORY_BATTERY_LIVE_ENABLED =
             "accessory_battery_live_enabled"
+        private const val KEY_ACCESSORY_BATTERY_BUDS_ENABLED =
+            "accessory_battery_buds_enabled"
+        private const val KEY_ACCESSORY_BATTERY_WATCHES_ENABLED =
+            "accessory_battery_watches_enabled"
+        private const val KEY_ACCESSORY_BATTERY_OTHER_ENABLED =
+            "accessory_battery_other_enabled"
+        private const val KEY_CHARGING_LIVE_ENABLED =
+            "charging_live_enabled"
         private const val KEY_SMART_VPN_ENABLED = "smart_vpn_enabled"
         private const val KEY_SMART_REMOVE_ORIGINAL_MESSAGE_ENABLED =
             "smart_remove_original_message_enabled"

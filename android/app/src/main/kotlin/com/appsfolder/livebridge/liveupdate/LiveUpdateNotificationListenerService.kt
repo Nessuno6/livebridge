@@ -114,6 +114,7 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         KeepAliveForegroundService.sync(applicationContext, prefs)
         NetworkSpeedController.sync(applicationContext, prefs)
         AccessoryBatteryLiveMonitor.start(applicationContext)
+        ChargingLiveMonitor.start(applicationContext)
         scheduleSnapshotSync()
 
         if (!prefs.getConverterEnabled()) {
@@ -188,6 +189,7 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         destroyed = true
         listenerConnected = false
         AccessoryBatteryLiveMonitor.stop(applicationContext)
+        ChargingLiveMonitor.stop(applicationContext)
         mainHandler.removeCallbacksAndMessages(null)
         rebindScheduled = false
         snapshotSyncScheduled = false

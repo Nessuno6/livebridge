@@ -49,18 +49,18 @@ class AccessoryBatteryPolicyTest {
 
     @Test
     fun formatsBudsLeftRightTogetherAndSingle() {
-        val together = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
+        val close = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
             "Buds4 Pro",
-            BudsSplitBattery(left = 84, right = 82, cradle = 90)
+            BudsSplitBattery(left = 90, right = 95, cradle = 88)
         )
-        assertEquals("Buds4 Pro 82%", together.first)
-        assertEquals("L 84% · R 82% · Case 90%", together.second)
+        assertEquals("L 90% · R 95%", close.first)
+        assertEquals("Left 90% · Right 95% · Case 88%", close.second)
 
         val split = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
             "Buds4 Pro",
             BudsSplitBattery(left = 13, right = 5, cradle = null)
         )
-        assertEquals("L 13% R 5%", split.first)
+        assertEquals("L 13% · R 5%", split.first)
         assertEquals("Left 13% · Right 5%", split.second)
 
         val leftOnly = AccessoryBatteryPolicy.formatBudsBatteryDisplay(
@@ -99,5 +99,29 @@ class AccessoryBatteryPolicyTest {
         assertEquals(12, buds!!.left)
         assertEquals(45, buds.right)
         assertEquals(90, buds.cradle)
+    }
+
+    @Test
+    fun classifiesBudsWatchAndOtherAccessories() {
+        assertEquals(
+            AccessoryBatteryPolicy.AccessoryCategory.BUDS,
+            AccessoryBatteryPolicy.classifyCategory("Francesco's Buds4 Pro")
+        )
+        assertEquals(
+            AccessoryBatteryPolicy.AccessoryCategory.BUDS,
+            AccessoryBatteryPolicy.classifyCategory("AirPods Pro")
+        )
+        assertEquals(
+            AccessoryBatteryPolicy.AccessoryCategory.WATCH,
+            AccessoryBatteryPolicy.classifyCategory("Galaxy Watch7 (DC8N)")
+        )
+        assertEquals(
+            AccessoryBatteryPolicy.AccessoryCategory.WATCH,
+            AccessoryBatteryPolicy.classifyCategory("Galaxy Fit3")
+        )
+        assertEquals(
+            AccessoryBatteryPolicy.AccessoryCategory.OTHER,
+            AccessoryBatteryPolicy.classifyCategory("WH-1000XM5")
+        )
     }
 }

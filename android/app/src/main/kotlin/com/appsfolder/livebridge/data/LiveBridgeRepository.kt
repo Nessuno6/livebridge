@@ -251,6 +251,8 @@ class LiveBridgeRepository(private val appContext: Context) {
         }
         syncKeepAliveForegroundService()
         syncNetworkSpeedForegroundService()
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(appContext)
+        com.appsfolder.livebridge.liveupdate.ChargingLiveMonitor.syncNow(appContext)
         LiveBridgeTileService.requestStateSync(appContext)
     }
 
@@ -290,6 +292,8 @@ class LiveBridgeRepository(private val appContext: Context) {
         LiveUpdateNotifier.ensureChannel(appContext)
         syncKeepAliveForegroundService()
         syncNetworkSpeedForegroundService()
+        com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(appContext)
+        com.appsfolder.livebridge.liveupdate.ChargingLiveMonitor.syncNow(appContext)
         LiveBridgeTileService.requestStateSync(appContext)
         ensureUpdateNotificationChannel()
     }
@@ -306,6 +310,7 @@ class LiveBridgeRepository(private val appContext: Context) {
         LiveUpdateNotificationListenerService.invalidateSnapshotCache()
         syncNetworkSpeedForegroundService()
         com.appsfolder.livebridge.liveupdate.AccessoryBatteryLiveMonitor.syncNow(appContext)
+        com.appsfolder.livebridge.liveupdate.ChargingLiveMonitor.syncNow(appContext)
         return true
     }
 
