@@ -57,5 +57,9 @@
             android:name=".InstallResultReceiver"
             android:exported="false" />
 
+        <receiver
+            android:name=".WearDismissReceiver"
+            android:exported="false" />
+
     </application>
 </manifest>

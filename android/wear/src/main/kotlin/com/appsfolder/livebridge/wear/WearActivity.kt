@@ -163,6 +163,33 @@ class WearActivity : ComponentActivity() {
             }
             cardsContainer.addView(card, lp)
         }
+
+        if (updates.size > 1) {
+            val clearAllBg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp * 18f
+                setColor(Color.parseColor("#2A2F3A"))
+            }
+            val clearAllButton = TextView(this).apply {
+                text = "Dismiss all"
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                setTypeface(null, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                background = clearAllBg
+                setPadding((dp * 14).toInt(), (dp * 9).toInt(), (dp * 14).toInt(), (dp * 9).toInt())
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = (dp * 10).toInt()
+                }
+                setOnClickListener {
+                    WearLiveUpdateNotifier.dismissAllFromWatch(this@WearActivity)
+                }
+            }
+            cardsContainer.addView(clearAllButton)
+        }
     }
 
     private fun buildLiveUpdateCard(item: WearProtocol.LiveUpdatePayload, dp: Float): LinearLayout {
@@ -284,6 +311,32 @@ class WearActivity : ComponentActivity() {
             }
             card.addView(progressBar)
         }
+
+        // Dismiss button (clears on both watch and phone)
+        val dismissBg = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp * 14f
+            setColor(Color.parseColor("#2B313C"))
+        }
+        val dismissBtn = TextView(this).apply {
+            text = "Dismiss"
+            setTextColor(Color.parseColor("#E5E9F0"))
+            textSize = 11.5f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = dismissBg
+            setPadding((dp * 10).toInt(), (dp * 6).toInt(), (dp * 10).toInt(), (dp * 6).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (dp * 10).toInt()
+            }
+            setOnClickListener {
+                WearLiveUpdateNotifier.dismissFromWatch(this@WearActivity, item.id)
+            }
+        }
+        card.addView(dismissBtn)
 
         return card
     }

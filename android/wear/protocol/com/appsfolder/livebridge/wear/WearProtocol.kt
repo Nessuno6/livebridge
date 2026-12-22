@@ -15,6 +15,7 @@ object WearProtocol {
     const val PATH_LIVE_UPDATE = "/livebridge/live_update"
     const val PATH_LIVE_CANCEL = "/livebridge/live_cancel"
     const val PATH_LIVE_CLEAR = "/livebridge/live_clear"
+    const val PATH_LIVE_DISMISS_FROM_WATCH = "/livebridge/live_dismiss_from_watch"
 
     const val KEY_VERSION_CODE = "version_code"
     const val KEY_VERSION_NAME = "version_name"

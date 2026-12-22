@@ -1425,6 +1425,26 @@ object LiveUpdateNotifier {
         }
     }
 
+    fun dismissFromWatch(context: Context, notificationId: Int) {
+        synchronized(stateLock) {
+            val mirrorKey = mirrorKeysByNotificationId.remove(notificationId)
+            if (mirrorKey != null) {
+                userDismissedMirrorKeys.add(mirrorKey)
+                val sourceKeys = aggregateStates[mirrorKey]?.activeSbnKeys
+                    ?: otpAggregateStates[mirrorKey]?.activeSbnKeys ?: setOf(mirrorKey)
+                sourceKeys.forEach { sourceContentRevisions.dismissed(it, setOf(mirrorKey)) }
+                callMirrorStates.remove(mirrorKey)
+                smartAnimationGenerations.remove(mirrorKey)
+                smartAnimationStates.remove(mirrorKey)
+                otpAnimationGenerations.remove(mirrorKey)
+            }
+            programmaticMirrorCancelDeadlines[notificationId] =
+                SystemClock.elapsedRealtime() + PROGRAMMATIC_MIRROR_CANCEL_GRACE_MS
+        }
+        NotificationManagerCompat.from(context).cancel(notificationId)
+        WearBridge.cancelLiveUpdate(context, notificationId)
+    }
+
     fun handleMirroredContentTap(context: Context, sourceKey: String) {
         val manager = NotificationManagerCompat.from(context)
         val notificationIds = synchronized(stateLock) {

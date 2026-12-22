@@ -19,10 +19,14 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.wear.ongoing.OngoingActivity
 import androidx.wear.ongoing.Status
+import com.google.android.gms.tasks.Tasks
+import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Posts bridged phone Live Updates as native Wear OS Ongoing Activities / Promoted Ongoing
@@ -38,6 +42,7 @@ object WearLiveUpdateNotifier {
     private val activePayloads = ConcurrentHashMap<Int, WearProtocol.LiveUpdatePayload>()
     private val _activeUpdates = MutableStateFlow<List<WearProtocol.LiveUpdatePayload>>(emptyList())
     val activeUpdates: StateFlow<List<WearProtocol.LiveUpdatePayload>> = _activeUpdates.asStateFlow()
+    private val sendExecutor = Executors.newSingleThreadExecutor()
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -69,6 +74,15 @@ object WearLiveUpdateNotifier {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val dismissIntent = PendingIntent.getBroadcast(
+            app,
+            notifId,
+            Intent(app, WearDismissReceiver::class.java).apply {
+                action = WearDismissReceiver.ACTION_DISMISS
+                putExtra(WearDismissReceiver.EXTRA_SOURCE_ID, payload.id)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val decodedBitmap = payload.iconPng?.let { bytes ->
             runCatching { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull()
@@ -93,6 +107,8 @@ object WearLiveUpdateNotifier {
             .setContentText(payload.text)
             .setSubText(payload.subText.takeIf { it.isNotBlank() })
             .setContentIntent(touchIntent)
+            .setDeleteIntent(dismissIntent)
+            .addAction(0, "Dismiss", dismissIntent)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -158,6 +174,38 @@ object WearLiveUpdateNotifier {
         runCatching { NotificationManagerCompat.from(context.applicationContext).cancel(notifId) }
         activePayloads.remove(notifId)
         publishSnapshot()
+    }
+
+    /**
+     * Dismisses a Live Update from the watch UI or notification action and notifies the phone
+     * so it is also dismissed there.
+     */
+    fun dismissFromWatch(context: Context, sourceId: Int) {
+        val app = context.applicationContext
+        cancel(app, sourceId)
+        val data = WearProtocol.encodeCancel(sourceId)
+        sendExecutor.execute {
+            val nodes = runCatching {
+                Tasks.await(Wearable.getNodeClient(app).connectedNodes, 5, TimeUnit.SECONDS)
+            }.getOrNull().orEmpty()
+            val client = Wearable.getMessageClient(app)
+            for (node in nodes) {
+                runCatching {
+                    Tasks.await(
+                        client.sendMessage(node.id, WearProtocol.PATH_LIVE_DISMISS_FROM_WATCH, data),
+                        5,
+                        TimeUnit.SECONDS
+                    )
+                }.onFailure {
+                    Log.w(TAG, "Failed to send watch dismiss for $sourceId to ${node.displayName}", it)
+                }
+            }
+        }
+    }
+
+    fun dismissAllFromWatch(context: Context) {
+        val ids = activePayloads.values.map { it.id }.toList()
+        ids.forEach { dismissFromWatch(context, it) }
     }
 
     fun clearAll(context: Context) {
