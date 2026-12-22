@@ -461,12 +461,18 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         }
     }
 
-    private fun scheduleSnoozedPoll() {
-        if (!listenerConnected || snoozedPollScheduled || snoozedMirroredDigests.isEmpty()) {
+    private fun scheduleSnoozedPoll(forceReschedule: Boolean = false) {
+        if (!listenerConnected || snoozedMirroredDigests.isEmpty()) {
             return
         }
+        if (snoozedPollScheduled) {
+            if (!forceReschedule) return
+            mainHandler.removeCallbacks(snoozedPollRunnable)
+            snoozedPollScheduled = false
+        }
         snoozedPollScheduled = true
-        mainHandler.postDelayed(snoozedPollRunnable, SNOOZED_POLL_INTERVAL_MS)
+        val intervalMs = prefs.getSnoozedPollIntervalMs()
+        mainHandler.postDelayed(snoozedPollRunnable, intervalMs)
     }
 
     private fun rememberSelfDismissedSourceKey(sbnKey: String) {
@@ -523,6 +529,11 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
             listener.processingHandler.post { listener.refreshPolicy.invalidate() }
         }
 
+        internal fun rescheduleSnoozedPoll() {
+            val listener = activeInstance ?: return
+            listener.mainHandler.post { listener.scheduleSnoozedPoll(forceReschedule = true) }
+        }
+
         fun isSourceNotificationActive(key: String): Boolean? {
             val listener = activeInstance ?: return null
             return if (listener.listenerConnected) listener.isSourceNotificationActive(key) else null
@@ -532,7 +543,6 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         private const val MAX_REBIND_DELAY_MS = 30_000L
         private const val MAX_REBIND_ATTEMPTS = 6
         private const val SNAPSHOT_SYNC_INTERVAL_MS = 4_000L
-        private const val SNOOZED_POLL_INTERVAL_MS = 1_200L
         private const val ONGOING_SNOOZE_DURATION_MS = 86_400_000L
 
         fun requestRebindIfEnabled(context: Context, reason: String): Boolean {

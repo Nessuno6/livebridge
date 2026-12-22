@@ -537,6 +537,11 @@ fun SettingsAppConfigScreen(
     var logMbFloat by remember(initialMb) { mutableFloatStateOf(initialMb.toFloat()) }
     val snappedMb = logMbFloat.roundToInt().coerceIn(1, 25)
 
+    val initialPollSec = (state.snoozedPollIntervalMs / 1000f).coerceIn(0.1f, 5.0f)
+    var pollSecFloat by remember(state.snoozedPollIntervalMs) { mutableFloatStateOf(initialPollSec) }
+    val snappedPollMs = (pollSecFloat * 10f).roundToInt().coerceIn(1, 50) * 100L
+    val pollLabel = String.format(java.util.Locale.US, "%.1fs", snappedPollMs / 1000f)
+
     val themeLabel = when (state.appThemeMode) {
         AppThemeMode.SYSTEM -> s.themeSystem
         AppThemeMode.LIGHT -> s.themeLight
@@ -663,10 +668,34 @@ fun SettingsAppConfigScreen(
                 OneUiListRow(
                     title = s.disableHintsTitle,
                     summary = s.disableHintsDescription,
-                    showDivider = false,
                     trailing = { OneUiSwitch(state.hintsDisabled, viewModel::setHintsDisabled) },
                     onClick = { viewModel.setHintsDisabled(!state.hintsDisabled) }
                 )
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Live progress refresh interval",
+                                style = OneUi.type.listPrimary,
+                                color = c.onSurface
+                            )
+                            Text(
+                                "How often hidden downloads and Play Store updates refresh (0.1s–5.0s)",
+                                style = OneUi.type.listSecondary,
+                                color = c.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(pollLabel, style = OneUi.type.button, color = c.accent)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OneUiSlider(
+                        value = pollSecFloat,
+                        valueRange = 0.1f..5.0f,
+                        onValueChange = { pollSecFloat = it },
+                        onValueChangeFinished = { viewModel.setSnoozedPollIntervalMs(snappedPollMs) }
+                    )
+                }
             }
         }
 

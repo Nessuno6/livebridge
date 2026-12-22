@@ -274,6 +274,20 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_KEEP_ALIVE_FOREGROUND_ENABLED, value).apply()
     }
 
+    fun getSnoozedPollIntervalMs(): Long {
+        return prefs.getLong(KEY_SNOOZED_POLL_INTERVAL_MS, DEFAULT_SNOOZED_POLL_INTERVAL_MS)
+            .coerceIn(MIN_SNOOZED_POLL_INTERVAL_MS, MAX_SNOOZED_POLL_INTERVAL_MS)
+    }
+
+    fun setSnoozedPollIntervalMs(value: Long) {
+        prefs.edit()
+            .putLong(
+                KEY_SNOOZED_POLL_INTERVAL_MS,
+                value.coerceIn(MIN_SNOOZED_POLL_INTERVAL_MS, MAX_SNOOZED_POLL_INTERVAL_MS)
+            )
+            .apply()
+    }
+
     fun setNetworkSpeedEnabled(value: Boolean) {
         prefs.edit().putBoolean(KEY_NETWORK_SPEED_ENABLED, value).apply()
     }
@@ -1028,6 +1042,7 @@ class ConverterPrefs(context: Context) {
         return JSONObject()
             .put("converter_enabled", getConverterEnabled())
             .put("keep_alive_foreground_enabled", getKeepAliveForegroundEnabled())
+            .put("snoozed_poll_interval_ms", getSnoozedPollIntervalMs())
             .put("hide_from_recents_enabled", getHideFromRecentsEnabled())
             .put("spring_transitions_enabled", getSpringTransitionsEnabled())
             .put("prevent_mirror_dismiss_enabled", getPreventMirrorDismissEnabled())
@@ -1150,6 +1165,7 @@ class ConverterPrefs(context: Context) {
     private fun applySettingsJson(settings: JSONObject) {
         bool(settings, "converter_enabled")?.let(::setConverterEnabled)
         bool(settings, "keep_alive_foreground_enabled")?.let(::setKeepAliveForegroundEnabled)
+        long(settings, "snoozed_poll_interval_ms")?.let(::setSnoozedPollIntervalMs)
         bool(settings, "hide_from_recents_enabled")?.let(::setHideFromRecentsEnabled)
         bool(settings, "spring_transitions_enabled")?.let(::setSpringTransitionsEnabled)
         bool(settings, "prevent_mirror_dismiss_enabled")?.let(::setPreventMirrorDismissEnabled)
@@ -1583,6 +1599,10 @@ class ConverterPrefs(context: Context) {
             "parser_dictionary_tr_override"
 
         private const val KEY_PACKAGE_FILTER_LEGACY = "package_filter"
+        private const val KEY_SNOOZED_POLL_INTERVAL_MS = "snoozed_poll_interval_ms"
+        const val MIN_SNOOZED_POLL_INTERVAL_MS = 100L
+        const val MAX_SNOOZED_POLL_INTERVAL_MS = 5_000L
+        const val DEFAULT_SNOOZED_POLL_INTERVAL_MS = 1_200L
         private const val MIN_AOSP_CUTTING_LENGTH = 7
         private const val MAX_AOSP_CUTTING_LENGTH = 12
         private const val DEFAULT_AOSP_CUTTING_LENGTH = 7
