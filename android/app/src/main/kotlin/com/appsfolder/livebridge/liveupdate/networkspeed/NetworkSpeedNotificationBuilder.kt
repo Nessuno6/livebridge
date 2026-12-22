@@ -7,10 +7,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import com.appsfolder.livebridge.MainActivity
 import com.appsfolder.livebridge.R
 import com.appsfolder.livebridge.liveupdate.ConverterPrefs
+import com.appsfolder.livebridge.liveupdate.DeviceProps
 import com.appsfolder.livebridge.liveupdate.WearOsLiveUpdatesPolicy
 import com.appsfolder.livebridge.liveupdate.NativeAppStrings
 
@@ -99,6 +101,14 @@ class NetworkSpeedNotificationBuilder(
             builder
                 .setShortCriticalText(NetworkSpeedFormatter.formatCompact(sample.totalBytesPerSecond))
                 .setRequestPromotedOngoing(true)
+        }
+
+        if (DeviceProps.isSamsung()) {
+            builder.addExtras(
+                Bundle().apply {
+                    putBoolean("android.showSmallIcon", true)
+                }
+            )
         }
 
         return builder.build()

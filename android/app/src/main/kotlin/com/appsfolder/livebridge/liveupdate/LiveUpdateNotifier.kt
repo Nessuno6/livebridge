@@ -2004,7 +2004,27 @@ object LiveUpdateNotifier {
                 }
         }
         applySmallIcon(context, builder, preferredSmallIcon)
-        preferredLargeIcon?.let(builder::setLargeIcon)
+        val isSamsung = DeviceProps.isSamsung()
+        if (isSamsung) {
+            // On Samsung One UI, android.showSmallIcon=true replaces LiveBridge's app launcher
+            // icon on the left with the source app/notification icon (e.g. Weather, Play Store).
+            // Only keep largeIcon on the right for real content art (media album art or
+            // navigation turn arrows) so the source icon isn't duplicated on the right.
+            val rightContentIcon = largeIconOverride ?: if (shouldTryNavigationArrowIcon) {
+                navigationDrawable?.bitmap
+            } else {
+                null
+            }
+            rightContentIcon?.let(builder::setLargeIcon)
+            builder.addExtras(
+                android.os.Bundle().apply {
+                    putBoolean("android.showSmallIcon", true)
+                    putInt("android.ongoingActivityNoti.chipBgColor", resolvedColor)
+                }
+            )
+        } else {
+            preferredLargeIcon?.let(builder::setLargeIcon)
+        }
 
         if (requestPromoted) {
             builder.setRequestPromotedOngoing(true)

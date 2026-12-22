@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.View
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -230,6 +232,38 @@ object ChargingLiveMonitor {
         return watts.takeIf { it in 1.0..150.0 }
     }
 
+    private fun buildExpandedRemoteViews(
+        context: Context,
+        snapshot: ChargingSnapshot,
+        smallIconRes: Int,
+        title: String,
+        subtitle: String
+    ): RemoteViews {
+        val rv = RemoteViews(context.packageName, R.layout.nowbar_charging_expanded)
+        val isBlue = snapshot.tier.isBlueCharging
+        val badgeBgRes = if (isBlue) {
+            R.drawable.bg_nowbar_charging_badge_blue
+        } else {
+            R.drawable.bg_nowbar_charging_badge_green
+        }
+        rv.setInt(R.id.charging_icon_badge, "setBackgroundResource", badgeBgRes)
+        rv.setImageViewResource(R.id.charging_card_icon, smallIconRes)
+        rv.setTextViewText(R.id.charging_card_title, title)
+        rv.setTextViewText(R.id.charging_card_subtitle, subtitle)
+
+        val percent = snapshot.levelPercent.coerceIn(0, 100)
+        if (isBlue) {
+            rv.setViewVisibility(R.id.charging_progress_blue, View.VISIBLE)
+            rv.setViewVisibility(R.id.charging_progress_green, View.GONE)
+            rv.setProgressBar(R.id.charging_progress_blue, 100, percent, false)
+        } else {
+            rv.setViewVisibility(R.id.charging_progress_blue, View.GONE)
+            rv.setViewVisibility(R.id.charging_progress_green, View.VISIBLE)
+            rv.setProgressBar(R.id.charging_progress_green, 100, percent, false)
+        }
+        return rv
+    }
+
     @SuppressLint("MissingPermission")
     private fun postChargingNotification(context: Context, snapshot: ChargingSnapshot) {
         val accentColor = if (snapshot.tier.isBlueCharging) {
@@ -245,6 +279,7 @@ object ChargingLiveMonitor {
         val chipText = ChargingPolicy.formatChipText(snapshot)
         val title = ChargingPolicy.formatTitle(snapshot.tier)
         val subtitle = ChargingPolicy.formatSubtitle(snapshot)
+        val percent = snapshot.levelPercent.coerceIn(0, 100)
 
         val builder = NotificationCompat.Builder(context, "livebridge_network_connections")
             .setSmallIcon(IconCompat.createWithResource(context, smallIconRes))
@@ -264,19 +299,24 @@ object ChargingLiveMonitor {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setColor(accentColor)
-            .setProgress(100, snapshot.levelPercent, false)
+            .setProgress(100, percent, false)
             .setStyle(
                 NotificationCompat.ProgressStyle()
-                    .setProgress(snapshot.levelPercent)
+                    .setProgress(percent)
                     .setStyledByProgress(true)
+                    .addProgressSegment(
+                        NotificationCompat.ProgressStyle.Segment(100).setColor(accentColor)
+                    )
             )
             .setRequestPromotedOngoing(true)
 
         if (DeviceProps.isSamsung()) {
+            val expandedViews = buildExpandedRemoteViews(context, snapshot, smallIconRes, title, subtitle)
             val extras = Bundle().apply {
                 putBoolean("android.showSmallIcon", true)
+                putParcelable("android.ongoingActivityNoti.nowbarExpandRemoteView", expandedViews)
                 putInt("android.ongoingActivityNoti.chipBgColor", accentColor)
-                putInt("android.ongoingActivityNoti.progress", snapshot.levelPercent)
+                putInt("android.ongoingActivityNoti.progress", percent)
                 putInt("android.ongoingActivityNoti.progressMax", 100)
                 putInt("android.ongoingActivityNoti.progressSegments.progressColor", accentColor)
             }
