@@ -1,9 +1,0 @@
-R_DEF: Internal format may change without notice
-local
-array android_wear_capabilities
-drawable ic_stat_liveupdate
-string app_name
-string live_channel_name
-string update_channel
-string update_ready
-string update_tap
