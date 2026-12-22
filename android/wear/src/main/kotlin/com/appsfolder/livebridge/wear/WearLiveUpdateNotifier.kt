@@ -7,7 +7,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.drawable.Icon
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -75,7 +79,7 @@ object WearLiveUpdateNotifier {
             IconCompat.createWithResource(app, R.drawable.ic_stat_liveupdate)
         }
         val ongoingIcon = if (decodedBitmap != null) {
-            Icon.createWithBitmap(decodedBitmap)
+            toAdaptiveWatchIcon(decodedBitmap, payload.accentColor)
         } else {
             Icon.createWithResource(app, R.drawable.ic_stat_liveupdate)
         }
@@ -168,6 +172,28 @@ object WearLiveUpdateNotifier {
         _activeUpdates.value = activePayloads.entries
             .sortedBy { it.key }
             .map { it.value }
+    }
+
+    /**
+     * Wraps a bridged phone icon into a 108x108 full-bleed AdaptiveIcon bitmap so Wear OS /
+     * Samsung Watch Now Bar masks it cleanly edge-to-edge with no gray border ring.
+     */
+    private fun toAdaptiveWatchIcon(source: Bitmap, accentColor: Int): Icon {
+        return runCatching {
+            val size = 108
+            val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            canvas.drawColor(accentColor)
+            // Center 72x72 is the adaptive safe zone; draw slightly larger (80x80) so any
+            // rounded squircle corners from the phone badge extend past the circular mask.
+            val inset = 14
+            val dst = Rect(inset, inset, size - inset, size - inset)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            canvas.drawBitmap(source, null, dst, paint)
+            Icon.createWithAdaptiveBitmap(out)
+        }.getOrElse {
+            Icon.createWithBitmap(source)
+        }
     }
 
     private fun mapNotificationId(sourceId: Int): Int {
