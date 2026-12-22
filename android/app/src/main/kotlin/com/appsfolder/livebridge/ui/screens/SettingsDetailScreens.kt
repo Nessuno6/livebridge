@@ -1112,7 +1112,7 @@ fun SettingsBackupRestoreScreen(
 }
 
 @Composable
-private fun WearCompanionInstallerSheet(onDismiss: () -> Unit) {
+internal fun WearCompanionInstallerSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val c = OneUi.colors
     val watches by WatchInstaller.watches.collectAsState()

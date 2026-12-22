@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.appsfolder.livebridge.R
+import com.appsfolder.livebridge.wear.WatchInstaller
 import com.appsfolder.livebridge.data.ConversionLogItem
 import com.appsfolder.livebridge.data.LiveBridgeConstants
 import com.appsfolder.livebridge.data.LiveBridgeUiState
@@ -588,6 +590,9 @@ fun SettingsTabScreen(
     val displayLatest = state.latestReleaseVersion.trim().let {
         if (it.isEmpty()) "" else if (it.startsWith("v", ignoreCase = true)) it else "v$it"
     }
+    val localContext = LocalContext.current
+    val watchInstallerAvailable = remember(localContext) { WatchInstaller.available(localContext) }
+    var showWatchInstallerSheet by rememberSaveable { mutableStateOf(false) }
 
     OneUiHeroScaffold(
         title = s.settingsTitle,
@@ -668,6 +673,31 @@ fun SettingsTabScreen(
                 )
             }
         }
+
+        if (state.wearOsAvailable && watchInstallerAvailable) {
+            item(key = "settings-wear-companion") {
+                Spacer(Modifier.height(12.dp))
+                OneUiCardGroup {
+                    OneUiListRow(
+                        title = "Wear OS companion app",
+                        summary = "Install or update LiveBridge on your Galaxy Watch for Now Bar support",
+                        leadingIcon = painterResource(R.drawable.oui_list_ic_wearable),
+                        leadingCircleColor = c.accent,
+                        showDivider = false,
+                        onClick = { showWatchInstallerSheet = true }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showWatchInstallerSheet) {
+        WearCompanionInstallerSheet(
+            onDismiss = {
+                WatchInstaller.resetPairing()
+                showWatchInstallerSheet = false
+            }
+        )
     }
 }
 
