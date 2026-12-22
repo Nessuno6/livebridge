@@ -25,6 +25,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.appsfolder.livebridge.R
+import com.appsfolder.livebridge.wear.WearBridge
 import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -204,6 +205,7 @@ object AccessoryBatteryLiveMonitor {
             for (k in stale) {
                 activeNotifIds.remove(k)?.let { id ->
                     runCatching { manager.cancel(id) }
+                    WearBridge.cancelLiveUpdate(ctx, id)
                 }
             }
 
@@ -684,6 +686,18 @@ object AccessoryBatteryLiveMonitor {
 
         runCatching {
             manager.notify(notifId, builder.build())
+            WearBridge.publishLiveUpdate(
+                context = context,
+                id = notifId,
+                title = info.displayName,
+                text = info.detailText,
+                subText = info.subtitle,
+                chipText = info.chipText,
+                accentColor = accentColor,
+                progress = progressPercent,
+                progressMax = 100,
+                indeterminate = false
+            )
         }.onFailure {
             Log.w(TAG, "Failed to post accessory battery live update for ${info.displayName}", it)
         }
@@ -694,6 +708,7 @@ object AccessoryBatteryLiveMonitor {
         val manager = NotificationManagerCompat.from(context)
         activeNotifIds.values.forEach { id ->
             runCatching { manager.cancel(id) }
+            WearBridge.cancelLiveUpdate(context, id)
         }
         activeNotifIds.clear()
     }

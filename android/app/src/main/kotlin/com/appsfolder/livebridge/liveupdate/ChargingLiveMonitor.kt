@@ -27,6 +27,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.appsfolder.livebridge.R
+import com.appsfolder.livebridge.wear.WearBridge
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
@@ -374,6 +375,18 @@ object ChargingLiveMonitor {
         runCatching {
             NotificationManagerCompat.from(context).notify(NOTIF_ID, builder.build())
             posted = true
+            WearBridge.publishLiveUpdate(
+                context = context,
+                id = NOTIF_ID,
+                title = title,
+                text = subtitle,
+                chipText = chipText,
+                accentColor = accentColor,
+                progress = percent,
+                progressMax = 100,
+                indeterminate = false,
+                iconBitmap = badgeBitmap
+            )
         }.onFailure {
             Log.w(TAG, "Failed to post charging live update", it)
         }
@@ -382,6 +395,7 @@ object ChargingLiveMonitor {
     private fun cancelLocked(context: Context) {
         if (!posted) return
         runCatching { NotificationManagerCompat.from(context).cancel(NOTIF_ID) }
+        WearBridge.cancelLiveUpdate(context, NOTIF_ID)
         posted = false
     }
 }

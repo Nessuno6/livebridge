@@ -1,0 +1,4 @@
+#Tue Dec 22 12:11:24 CET 2026
+base.0=C\:\\Users\\deang\\.gemini\\antigravity\\scratch\\livebridge\\android\\wear\\build\\intermediates\\dex\\release\\minifyReleaseWithR8\\classes.dex
+path.0=classes.dex
+renamed.0=classes.dex

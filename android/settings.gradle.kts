@@ -14,4 +14,4 @@ plugins {
 }
 
 rootProject.name = "LiveBridge"
-include(":app")
+include(":app", ":wear")

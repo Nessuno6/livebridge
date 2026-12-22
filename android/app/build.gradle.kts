@@ -1,4 +1,11 @@
+import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -42,8 +49,30 @@ android {
         applicationId = "com.locnall.KimGiSa"
         minSdk = 36
         targetSdk = 36
-        versionCode = 2084
-        versionName = "2.4.4"
+        versionCode = 2085
+        versionName = "2.5.0"
+    }
+
+    sourceSets {
+        getByName("main") {
+            java.srcDir("../wear/protocol")
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += setOf(
+                "META-INF/versions/9/OSGI-INF/MANIFEST.MF",
+                "org/bouncycastle/pqc/**",
+                "org/bouncycastle/x509/CertPathReviewerMessages*.properties",
+                "org/bouncycastle/pkix/CertPathReviewerMessages*.properties"
+            )
+            pickFirsts += setOf(
+                "META-INF/LICENSE.md",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE.md"
+            )
+        }
     }
 
     signingConfigs {
@@ -103,6 +132,56 @@ dependencies {
     implementation("dev.rikka.shizuku:api:13.1.5")
     implementation("dev.rikka.shizuku:provider:13.1.5")
 
+    // Wear OS companion Data Layer + in-app Wireless ADB installer
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    implementation("androidx.wear:wear-remote-interactions:1.1.0")
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1") {
+        exclude(group = "org.bouncycastle")
+    }
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.85")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+}
+
+abstract class BundleWearApk : DefaultTask() {
+    @get:InputFiles
+    abstract val apks: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun bundle() {
+        val apk = apks.asFileTree.files.singleOrNull { it.extension == "apk" }
+            ?: throw GradleException("Expected exactly one Wear OS APK in ${apks.files}")
+        val out = outputDir.get().asFile.resolve("wear").apply { mkdirs() }
+        val target = out.resolve("LiveBridgeWear.apk")
+        apk.copyTo(target, overwrite = true)
+
+        val digest = MessageDigest.getInstance("SHA-256")
+        target.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        out.resolve("LiveBridgeWear.sha256")
+            .writeText(digest.digest().joinToString("") { "%02x".format(it) })
+    }
+}
+
+if (providers.gradleProperty("livebridge.bundleWear").orNull != "false" && findProject(":wear") != null) {
+    androidComponents.onVariants { variant ->
+        val buildType = variant.buildType ?: return@onVariants
+        val cap = variant.name.replaceFirstChar { it.uppercase() }
+        val bundle = tasks.register<BundleWearApk>("bundleWearApk$cap") {
+            dependsOn(":wear:assemble$cap")
+            apks.from(rootProject.layout.projectDirectory.dir("wear/build/outputs/apk/$buildType"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(bundle, BundleWearApk::outputDir)
+    }
 }

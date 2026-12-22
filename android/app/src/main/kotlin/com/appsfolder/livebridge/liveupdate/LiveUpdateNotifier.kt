@@ -33,6 +33,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.appsfolder.livebridge.R
+import com.appsfolder.livebridge.wear.WearBridge
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -141,6 +142,8 @@ object LiveUpdateNotifier {
         RegexOption.IGNORE_CASE
     )
     private val animationHandler = NotificationProcessing.handler
+    @Volatile
+    private var lastAppContext: Context? = null
     private var channelSignature: String? = null
     private var channelsCheckedAt = 0L
 
@@ -2232,6 +2235,9 @@ object LiveUpdateNotifier {
             val localOnly = WearOsLiveUpdatesPolicy.isLocalOnly(
                 Build.VERSION.SDK_INT, prefs.getWearOsLiveUpdatesEnabled()
             )
+            if (localOnly) {
+                WearBridge.clearAll(context)
+            }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             // Update existing mirrors too, including those whose originals were removed.
             for (sbn in manager.activeNotifications) {
@@ -4941,12 +4947,39 @@ object LiveUpdateNotifier {
         notification: Notification,
         mirrorKey: String
     ) {
+        lastAppContext = context.applicationContext
         val prefs = ConverterPrefs(context)
         if (!prefs.getConverterEnabled() ||
             (prefs.getSyncDndEnabled() && isDoNotDisturbActive(context))) return
         if (isUserDismissedMirror(mirrorKey)) return
         applyWearOsBridging(notification, prefs)
         manager.notify(notificationId, notification)
+        // Bridge active mirrored Live Update to the Wear OS companion receiver when enabled.
+        val extras = notification.extras
+        val wearTitle = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val wearText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val wearSubText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+        val wearChip = extras.getCharSequence("android.shortCriticalText")?.toString().orEmpty()
+        val wearProgressMax = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
+        val wearProgress = if (wearProgressMax > 0) extras.getInt(Notification.EXTRA_PROGRESS, -1) else -1
+        val wearIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        val wearIconBitmap = runCatching {
+            val small = notification.smallIcon
+            if (small != null) iconToBitmap(context, small) else null
+        }.getOrNull()
+        WearBridge.publishLiveUpdate(
+            context = context,
+            id = notificationId,
+            title = wearTitle,
+            text = wearText,
+            subText = wearSubText,
+            chipText = wearChip.ifBlank { wearTitle },
+            accentColor = if (notification.color != Notification.COLOR_DEFAULT) notification.color else progressColor,
+            progress = wearProgress,
+            progressMax = wearProgressMax,
+            indeterminate = wearIndeterminate,
+            iconBitmap = wearIconBitmap
+        )
         // Disabling can race with background construction; never leave a late mirror behind.
         if (!prefs.getConverterEnabled() || isUserDismissedMirror(mirrorKey)) {
             cancelMirroredNotification(manager, notificationId)
@@ -4974,6 +5007,7 @@ object LiveUpdateNotifier {
             }
         }
         manager.cancel(notificationId)
+        lastAppContext?.let { WearBridge.cancelLiveUpdate(it, notificationId) }
     }
 
     private fun consumeProgrammaticMirrorCancelLocked(
