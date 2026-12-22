@@ -49,8 +49,8 @@ android {
         applicationId = "com.locnall.KimGiSa"
         minSdk = 36
         targetSdk = 36
-        versionCode = 2087
-        versionName = "2.5.2"
+        versionCode = 2088
+        versionName = "2.5.3"
     }
 
     sourceSets {
