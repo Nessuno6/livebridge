@@ -12,7 +12,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -686,6 +692,7 @@ object AccessoryBatteryLiveMonitor {
 
         runCatching {
             manager.notify(notifId, builder.build())
+            val watchBadge = renderAccessoryBadgeBitmap(context, info.iconRes, accentColor)
             WearBridge.publishLiveUpdate(
                 context = context,
                 id = notifId,
@@ -696,12 +703,33 @@ object AccessoryBatteryLiveMonitor {
                 accentColor = accentColor,
                 progress = progressPercent,
                 progressMax = 100,
-                indeterminate = false
+                indeterminate = false,
+                iconBitmap = watchBadge
             )
         }.onFailure {
             Log.w(TAG, "Failed to post accessory battery live update for ${info.displayName}", it)
         }
     }
+
+    private fun renderAccessoryBadgeBitmap(context: Context, iconRes: Int, bgColor: Int): Bitmap? = runCatching {
+        val size = 96
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = bgColor
+            style = Paint.Style.FILL
+        }
+        val radius = size * 0.33f
+        canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+        val drawable = ContextCompat.getDrawable(context, iconRes)?.mutate()
+        if (drawable != null) {
+            drawable.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+            val inset = (size * 0.21f).toInt()
+            drawable.setBounds(inset, inset, size - inset, size - inset)
+            drawable.draw(canvas)
+        }
+        bitmap
+    }.getOrNull()
 
     private fun cancelAllLocked(context: Context) {
         if (activeNotifIds.isEmpty()) return
