@@ -22,6 +22,10 @@ enum class ChargingSpeedTier {
     /** Double lightning bolt device icon reserved for Super Fast Charging 2.0 (45W+). */
     val usesDoubleBolt: Boolean
         get() = this == SUPER_FAST_2
+
+    /** Wireless induction icon for wireless and fast wireless charging. */
+    val isWireless: Boolean
+        get() = this == WIRELESS || this == FAST_WIRELESS
 }
 
 data class ChargingSnapshot(

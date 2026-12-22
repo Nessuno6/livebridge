@@ -69,6 +69,7 @@ class ChargingPolicyTest {
         assertEquals(ChargingSpeedTier.WIRELESS, wireless)
         assertFalse(wireless.isBlueCharging)
         assertFalse(wireless.usesDoubleBolt)
+        assertTrue(wireless.isWireless)
 
         val fastWireless = ChargingPolicy.classifyTier(
             plugged = BatteryManager.BATTERY_PLUGGED_WIRELESS,
@@ -80,6 +81,7 @@ class ChargingPolicyTest {
         assertFalse(fastWireless.isSuperFast)
         assertTrue(fastWireless.isBlueCharging)
         assertFalse(fastWireless.usesDoubleBolt)
+        assertTrue(fastWireless.isWireless)
 
         val charged = ChargingPolicy.classifyTier(
             plugged = BatteryManager.BATTERY_PLUGGED_AC,

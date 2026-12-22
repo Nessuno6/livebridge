@@ -306,10 +306,10 @@ object ChargingLiveMonitor {
         } else {
             COLOR_NORMAL_CHARGING
         }
-        val smallIconRes = if (snapshot.tier.usesDoubleBolt) {
-            R.drawable.oui_ic_device_super_fast_charging
-        } else {
-            R.drawable.oui_ic_device_charging
+        val smallIconRes = when {
+            snapshot.tier.isWireless -> R.drawable.oui_ic_device_wireless_charging
+            snapshot.tier.usesDoubleBolt -> R.drawable.oui_ic_device_super_fast_charging
+            else -> R.drawable.oui_ic_device_charging
         }
         val chipText = ChargingPolicy.formatChipText(snapshot)
         val title = ChargingPolicy.formatTitle(snapshot.tier)
