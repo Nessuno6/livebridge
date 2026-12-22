@@ -2003,26 +2003,49 @@ object LiveUpdateNotifier {
                     appSmallIcon ?: sourceSmallIcon
                 }
         }
-        applySmallIcon(context, builder, preferredSmallIcon)
         val isSamsung = DeviceProps.isSamsung()
         if (isSamsung) {
             // On Samsung One UI, android.showSmallIcon=true replaces LiveBridge's app launcher
-            // icon on the left with the source app/notification icon (e.g. Weather, Play Store).
-            // Only keep largeIcon on the right for real content art (media album art or
-            // navigation turn arrows) so the source icon isn't duplicated on the right.
-            val rightContentIcon = largeIconOverride ?: if (shouldTryNavigationArrowIcon) {
+            // icon on the left with smallIcon. Using the full-color source/app bitmap (e.g.
+            // Weather sun, Wireless debugging gear, Play Store icon) as smallIcon + cardIcon +
+            // nowbarIcon places that exact icon on the LEFT, while chipIcon preserves the crisp
+            // monochrome icon in the status bar pill.
+            val leftBitmap = if (preferMediaControls) {
+                resolveAppLargeIconBitmap(context, sbn.packageName)
+            } else {
+                preferredLargeIcon
+            }
+            val leftSmallIcon = leftBitmap?.let(IconCompat::createWithBitmap) ?: preferredSmallIcon
+            applySmallIcon(context, builder, leftSmallIcon)
+
+            val rightContentIcon = if (preferMediaControls) {
+                largeIconOverride
+            } else if (shouldTryNavigationArrowIcon && leftBitmap !== navigationDrawable?.bitmap) {
                 navigationDrawable?.bitmap
             } else {
                 null
             }
             rightContentIcon?.let(builder::setLargeIcon)
+
+            val chipIcon = runCatching {
+                (preferredSmallIcon ?: IconCompat.createWithResource(context, R.drawable.ic_stat_liveupdate))
+                    .toIcon(context)
+            }.getOrNull()
+            val cardBitmapIcon = leftBitmap?.let { android.graphics.drawable.Icon.createWithBitmap(it) }
+
             builder.addExtras(
                 android.os.Bundle().apply {
                     putBoolean("android.showSmallIcon", true)
                     putInt("android.ongoingActivityNoti.chipBgColor", resolvedColor)
+                    chipIcon?.let { putParcelable("android.ongoingActivityNoti.chipIcon", it) }
+                    cardBitmapIcon?.let {
+                        putParcelable("android.ongoingActivityNoti.cardIcon", it)
+                        putParcelable("android.ongoingActivityNoti.nowbarIcon", it)
+                    }
                 }
             )
         } else {
+            applySmallIcon(context, builder, preferredSmallIcon)
             preferredLargeIcon?.let(builder::setLargeIcon)
         }
 

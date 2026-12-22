@@ -6,6 +6,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.RectF
+import android.graphics.drawable.Icon
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -232,6 +240,33 @@ object ChargingLiveMonitor {
         return watts.takeIf { it in 1.0..150.0 }
     }
 
+    private fun renderChargingBadgeBitmap(
+        context: Context,
+        iconRes: Int,
+        bgColor: Int
+    ): Bitmap? {
+        return runCatching {
+            val size = 96
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = bgColor
+                style = Paint.Style.FILL
+            }
+            val radius = size * 0.33f
+            canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
+
+            val drawable = ContextCompat.getDrawable(context, iconRes)?.mutate()
+            if (drawable != null) {
+                drawable.colorFilter = PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN)
+                val inset = (size * 0.21f).toInt()
+                drawable.setBounds(inset, inset, size - inset, size - inset)
+                drawable.draw(canvas)
+            }
+            bitmap
+        }.getOrNull()
+    }
+
     private fun buildExpandedRemoteViews(
         context: Context,
         snapshot: ChargingSnapshot,
@@ -281,8 +316,16 @@ object ChargingLiveMonitor {
         val subtitle = ChargingPolicy.formatSubtitle(snapshot)
         val percent = snapshot.levelPercent.coerceIn(0, 100)
 
+        val isSamsung = DeviceProps.isSamsung()
+        val badgeBitmap = if (isSamsung) renderChargingBadgeBitmap(context, smallIconRes, accentColor) else null
+        val notifSmallIcon = if (badgeBitmap != null) {
+            IconCompat.createWithBitmap(badgeBitmap)
+        } else {
+            IconCompat.createWithResource(context, smallIconRes)
+        }
+
         val builder = NotificationCompat.Builder(context, "livebridge_network_connections")
-            .setSmallIcon(IconCompat.createWithResource(context, smallIconRes))
+            .setSmallIcon(notifSmallIcon)
             .setContentTitle(title)
             .setContentText(subtitle)
             .setShortCriticalText(chipText)
@@ -310,11 +353,16 @@ object ChargingLiveMonitor {
             )
             .setRequestPromotedOngoing(true)
 
-        if (DeviceProps.isSamsung()) {
+        if (isSamsung) {
             val expandedViews = buildExpandedRemoteViews(context, snapshot, smallIconRes, title, subtitle)
+            val chipIcon = Icon.createWithResource(context, smallIconRes)
+            val cardIcon = badgeBitmap?.let(Icon::createWithBitmap) ?: chipIcon
             val extras = Bundle().apply {
                 putBoolean("android.showSmallIcon", true)
                 putParcelable("android.ongoingActivityNoti.nowbarExpandRemoteView", expandedViews)
+                putParcelable("android.ongoingActivityNoti.chipIcon", chipIcon)
+                putParcelable("android.ongoingActivityNoti.cardIcon", cardIcon)
+                putParcelable("android.ongoingActivityNoti.nowbarIcon", cardIcon)
                 putInt("android.ongoingActivityNoti.chipBgColor", accentColor)
                 putInt("android.ongoingActivityNoti.progress", percent)
                 putInt("android.ongoingActivityNoti.progressMax", 100)
