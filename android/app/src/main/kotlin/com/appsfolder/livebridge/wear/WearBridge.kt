@@ -69,9 +69,18 @@ object WearBridge {
         }
     }
 
-    fun cancelLiveUpdate(context: Context, id: Int) {
-        if (lastSentDigest.remove(id) == null) return
+    fun cancelLiveUpdate(context: Context, id: Int, force: Boolean = false) {
         val app = context.applicationContext
+        val wasTracked = lastSentDigest.remove(id) != null
+        if (!wasTracked) {
+            if (!force || WearOsLiveUpdatesPolicy.isLocalOnly(
+                    Build.VERSION.SDK_INT,
+                    ConverterPrefs(app).getWearOsLiveUpdatesEnabled()
+                )
+            ) {
+                return
+            }
+        }
         val bytes = WearProtocol.encodeCancel(id)
         executor.execute {
             sendToConnectedNodes(app, WearProtocol.PATH_LIVE_CANCEL, bytes)

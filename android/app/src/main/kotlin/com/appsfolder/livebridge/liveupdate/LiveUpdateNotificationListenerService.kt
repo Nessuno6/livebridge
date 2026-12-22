@@ -14,6 +14,7 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.appsfolder.livebridge.liveupdate.networkspeed.NetworkSpeedController
+import com.appsfolder.livebridge.wear.WearBridge
 import kotlin.math.min
 
 class LiveUpdateNotificationListenerService : NotificationListenerService() {
@@ -190,6 +191,7 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         processingHandler.post {
             if (destroyed) return@post
             if (sbn.packageName == packageName) {
+                WearBridge.cancelLiveUpdate(applicationContext, sbn.id, force = true)
                 LiveUpdateNotifier.handleMirroredRemoved(applicationContext, sbn)
                 return@post
             }
