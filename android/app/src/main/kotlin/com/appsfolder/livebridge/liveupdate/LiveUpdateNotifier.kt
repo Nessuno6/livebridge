@@ -132,7 +132,7 @@ object LiveUpdateNotifier {
     private val transparentActionIcon by lazy {
         IconCompat.createWithBitmap(Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888))
     }
-    private val progressColor = Color.valueOf(15f / 255f, 118f / 255f, 110f / 255f, 1f).toArgb()
+    private val progressColor = 0xFF387AFF.toInt() // ONEUI-OK: LiveBridge One UI accent blue
     private val FINISHED_TRANSFER_REGEX = Regex(
         """\b(download(?:ed|s?\s+complete[d]?)|upload(?:ed|s?\s+complete[d]?)|transfer\s+complete[d]?|install(?:ed|ation\s+complete[d]?)|update[d]?\s+complete[d]?|finished|completed|done|failed|cancell?ed|aborted|disconnected)\b""",
         RegexOption.IGNORE_CASE
