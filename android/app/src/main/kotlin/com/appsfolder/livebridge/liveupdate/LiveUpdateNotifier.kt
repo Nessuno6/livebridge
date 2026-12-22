@@ -1899,11 +1899,9 @@ object LiveUpdateNotifier {
             null
         }
 
-        val resolvedColor = if (source.color != Notification.COLOR_DEFAULT) {
-            source.color
-        } else {
-            progressColor
-        }
+        // Always use LiveBridge's One UI accent blue (#387AFF) so mirrored pills (e.g. Play Store's
+        // #01875F green source.color) consistently match the app's blue accent instead of teal/green.
+        val resolvedColor = progressColor
         val combinedStatusText = "$contentTitle $contentText ${smartShortTextOverride.orEmpty()}"
         val isProgressComplete = hasProgress && (
             (determinateProgressPercent != null && determinateProgressPercent >= 100) ||

@@ -28,7 +28,7 @@ internal object HyperBridgeAdapter {
     private const val MAX_HYPER_ACTIONS = 2
     private const val MAX_ACTION_TITLE_LENGTH = 22
     private const val BIG_ISLAND_TEXT_MAX_LENGTH = 72
-    private const val HYPER_PROGRESS_COLOR = "#0F766E"
+    private const val HYPER_PROGRESS_COLOR = "#387AFF"
 
     fun apply(
         context: Context,
