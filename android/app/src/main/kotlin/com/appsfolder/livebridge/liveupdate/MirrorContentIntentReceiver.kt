@@ -1,5 +1,6 @@
 package com.appsfolder.livebridge.liveupdate
 
+import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -20,7 +21,16 @@ class MirrorContentIntentReceiver : BroadcastReceiver() {
 
         LiveUpdateNotifier.handleMirroredContentTap(context, sourceKey)
         try {
-            sourceIntent?.send()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val options = ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED
+                    )
+                    .toBundle()
+                sourceIntent?.send(context, 0, null, null, null, null, options)
+            } else {
+                sourceIntent?.send()
+            }
         } catch (error: PendingIntent.CanceledException) {
             Log.w(TAG, "Source content intent was cancelled: $sourceKey", error)
         }

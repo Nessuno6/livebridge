@@ -2060,21 +2060,21 @@ object LiveUpdateNotifier {
             builder.addAction(buildCopyOtpAction(context, sbn, otpOverride.code))
         }
 
-        source.contentIntent?.let { sourceContentIntent ->
-            val proxyIntent = Intent(context, MirrorContentIntentReceiver::class.java)
-                .putExtra(MirrorContentIntentReceiver.EXTRA_SOURCE_KEY, sbn.key)
-                .putExtra(
-                    MirrorContentIntentReceiver.EXTRA_SOURCE_CONTENT_INTENT,
-                    sourceContentIntent
+        // Attach the source notification's PendingIntent directly (no BroadcastReceiver trampoline,
+        // which Android 12+/16+ BAL restrictions silently block). Fall back to launching the
+        // source app if the notification had no contentIntent.
+        val tapIntent = source.contentIntent ?: runCatching {
+            context.packageManager.getLaunchIntentForPackage(sbn.packageName)?.let { launch ->
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                PendingIntent.getActivity(
+                    context,
+                    mirrorIdForKey(sbn.key),
+                    launch,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
-            val proxyPendingIntent = PendingIntent.getBroadcast(
-                context,
-                mirrorIdForKey(sbn.key),
-                proxyIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder.setContentIntent(proxyPendingIntent)
-        }
+            }
+        }.getOrNull()
+        tapIntent?.let(builder::setContentIntent)
         if (preferMediaControls || callMirrorActive) {
             copySourceActions(
                 context = context,

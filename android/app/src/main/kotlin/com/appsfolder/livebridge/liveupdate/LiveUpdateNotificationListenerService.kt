@@ -126,6 +126,7 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
 
         processingHandler.post {
             if (destroyed || !listenerConnected) return@post
+            unsnoozeStaleOngoingNotifications()
             refreshPolicy.invalidate()
             val snapshots = try {
                 activeNotifications?.toList()
@@ -335,7 +336,17 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        // Limit identical reposts, not a burst of different messages or progress ticks in the same app/channel.
+        // NEVER snooze ongoing, non-clearable, or progress/download notifications: Android
+        // suppresses all future onNotificationPosted() updates for snoozed keys until the snooze
+        // expires, which freezes download progress at 0% and blocks Play Store notifications.
+        if (result.dedupKind == LiveUpdateNotifier.MirrorDedupKind.PROGRESS ||
+            sbn.isOngoing ||
+            !sbn.isClearable
+        ) {
+            return
+        }
+
+        // Limit identical reposts, not a burst of different messages in the same app/channel.
         val extras = sbn.notification.extras
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val progress = extras.getInt(Notification.EXTRA_PROGRESS, -1)
@@ -347,17 +358,30 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
         rememberSelfDismissedSourceKey(sbn.key)
         sourceLifecycle.retainMirrorAfterRemoval(sbn.key)
         try {
-            if (sbn.isOngoing || !sbn.isClearable) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    snoozeNotification(sbn.key, ONGOING_SNOOZE_DURATION_MS)
-                }
-            } else {
-                cancelNotification(sbn.key)
-            }
+            cancelNotification(sbn.key)
         } catch (error: Throwable) {
             sourceLifecycle.cancelRetention(sbn.key)
             forgetSelfDismissedSourceKey(sbn.key)
             Log.e(TAG, "Failed to auto-dismiss original notification: ${sbn.key}", error)
+        }
+    }
+
+    /**
+     * Releases any ongoing/progress/Play Store notifications that an older LiveBridge build
+     * snoozed for 24h so they immediately resume delivering real-time updates.
+     */
+    private fun unsnoozeStaleOngoingNotifications() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching {
+            val snoozed = snoozedNotifications ?: return
+            for (sbn in snoozed) {
+                if (sbn.packageName == packageName) continue
+                val hasProgress = sbn.notification.extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 ||
+                    sbn.notification.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+                if (sbn.isOngoing || !sbn.isClearable || hasProgress || sbn.packageName == "com.android.vending") {
+                    runCatching { snoozeNotification(sbn.key, 1L) }
+                }
+            }
         }
     }
 
