@@ -184,6 +184,14 @@ class ConverterPrefs(context: Context) {
         prefs.edit().putBoolean(KEY_CONVERTED_NOTIFICATION_SOUND_ENABLED, value).apply()
     }
 
+    fun getPerAppNotificationSoundEnabled(): Boolean {
+        return prefs.getBoolean(KEY_PER_APP_NOTIFICATION_SOUND_ENABLED, false)
+    }
+
+    fun setPerAppNotificationSoundEnabled(value: Boolean) {
+        prefs.edit().putBoolean(KEY_PER_APP_NOTIFICATION_SOUND_ENABLED, value).apply()
+    }
+
     fun getConvertedNotificationVibrationEnabled(): Boolean =
         prefs.getBoolean(KEY_CONVERTED_NOTIFICATION_VIBRATION_ENABLED, false)
 
@@ -1048,6 +1056,7 @@ class ConverterPrefs(context: Context) {
             .put("prevent_mirror_dismiss_enabled", getPreventMirrorDismissEnabled())
             .put("hide_lockscreen_content_enabled", getHideLockscreenContentEnabled())
             .put("converted_notification_sound_enabled", getConvertedNotificationSoundEnabled())
+            .put("per_app_notification_sound_enabled", getPerAppNotificationSoundEnabled())
             .put("converted_notification_vibration_enabled", getConvertedNotificationVibrationEnabled())
             .put("hints_disabled", getHintsDisabled())
             .put("conversion_log_enabled", getConversionLogEnabled())
@@ -1172,6 +1181,8 @@ class ConverterPrefs(context: Context) {
         bool(settings, "hide_lockscreen_content_enabled")?.let(::setHideLockscreenContentEnabled)
         bool(settings, "converted_notification_sound_enabled")
             ?.let(::setConvertedNotificationSoundEnabled)
+        bool(settings, "per_app_notification_sound_enabled")
+            ?.let(::setPerAppNotificationSoundEnabled)
         bool(settings, "converted_notification_vibration_enabled")
             ?.let(::setConvertedNotificationVibrationEnabled)
         bool(settings, "hints_disabled")?.let(::setHintsDisabled)
@@ -1444,6 +1455,8 @@ class ConverterPrefs(context: Context) {
             "hide_lockscreen_content_enabled"
         private const val KEY_CONVERTED_NOTIFICATION_SOUND_ENABLED =
             "converted_notification_sound_enabled"
+        private const val KEY_PER_APP_NOTIFICATION_SOUND_ENABLED =
+            "per_app_notification_sound_enabled"
         private const val KEY_CONVERTED_NOTIFICATION_VIBRATION_ENABLED =
             "converted_notification_vibration_enabled"
         private const val KEY_HINTS_DISABLED = "hints_disabled"

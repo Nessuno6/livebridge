@@ -51,12 +51,27 @@ internal enum class NotificationIconSource(val id: String) {
     }
 }
 
+internal enum class AppNotificationSoundMode(val id: String) {
+    DEFAULT("default"),
+    CUSTOM("custom"),
+    SILENT("silent");
+
+    companion object {
+        fun from(raw: String?): AppNotificationSoundMode {
+            val normalized = raw?.trim()?.lowercase(Locale.ROOT).orEmpty()
+            return entries.firstOrNull { it.id == normalized } ?: DEFAULT
+        }
+    }
+}
+
 internal data class AppPresentationOverride(
     val compactTextSource: CompactTextSource = CompactTextSource.TITLE,
     val iconSource: NotificationIconSource = NotificationIconSource.NOTIFICATION,
     val titleSource: NotificationTitleSource? = null,
     val contentSource: NotificationContentSource? = null,
-    val removeOriginalMessage: Boolean = true
+    val removeOriginalMessage: Boolean = true,
+    val soundMode: AppNotificationSoundMode = AppNotificationSoundMode.DEFAULT,
+    val soundUri: String? = null
 ) {
     fun usesExplicitSources(): Boolean {
         return titleSource != null || contentSource != null
@@ -70,12 +85,22 @@ internal data class AppPresentationOverride(
         return contentSource ?: NotificationContentSource.NOTIFICATION_TEXT
     }
 
+    fun normalizedSoundUri(): String? {
+        return if (soundMode == AppNotificationSoundMode.CUSTOM) {
+            soundUri?.trim()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
+    }
+
     fun isDefault(): Boolean {
         return compactTextSource == CompactTextSource.TITLE &&
                 iconSource == NotificationIconSource.NOTIFICATION &&
                 resolvedTitleSource() == NotificationTitleSource.NOTIFICATION_TITLE &&
                 resolvedContentSource() == NotificationContentSource.NOTIFICATION_TEXT &&
-                removeOriginalMessage
+                removeOriginalMessage &&
+                soundMode == AppNotificationSoundMode.DEFAULT &&
+                normalizedSoundUri() == null
     }
 }
 
@@ -98,6 +123,8 @@ internal object AppPresentationOverridesCodec {
     private const val KEY_TITLE_SOURCE = "title_source"
     private const val KEY_CONTENT_SOURCE = "content_source"
     private const val KEY_REMOVE_ORIGINAL_MESSAGE = "remove_original_message"
+    private const val KEY_SOUND_MODE = "sound_mode"
+    private const val KEY_SOUND_URI = "sound_uri"
     private const val KEY_DEFAULT_OVERRIDE = "__default__"
 
     fun parse(raw: String?): AppPresentationOverridesState? {
@@ -165,6 +192,10 @@ internal object AppPresentationOverridesCodec {
         item ?: return null
         val titleSource = NotificationTitleSource.from(item.optString(KEY_TITLE_SOURCE))
         val contentSource = NotificationContentSource.from(item.optString(KEY_CONTENT_SOURCE))
+        val soundMode = AppNotificationSoundMode.from(item.optString(KEY_SOUND_MODE))
+        val soundUri = item.optString(KEY_SOUND_URI, "").trim().takeIf {
+            soundMode == AppNotificationSoundMode.CUSTOM && it.isNotEmpty()
+        }
         return AppPresentationOverride(
             compactTextSource = if (titleSource != null || contentSource != null) {
                 CompactTextSource.TITLE
@@ -174,7 +205,13 @@ internal object AppPresentationOverridesCodec {
             iconSource = NotificationIconSource.from(item.optString(KEY_ICON_SOURCE)),
             titleSource = titleSource,
             contentSource = contentSource,
-            removeOriginalMessage = item.optBoolean(KEY_REMOVE_ORIGINAL_MESSAGE, true)
+            removeOriginalMessage = item.optBoolean(KEY_REMOVE_ORIGINAL_MESSAGE, true),
+            soundMode = if (soundMode == AppNotificationSoundMode.CUSTOM && soundUri == null) {
+                AppNotificationSoundMode.DEFAULT
+            } else {
+                soundMode
+            },
+            soundUri = soundUri
         )
     }
 
@@ -187,6 +224,10 @@ internal object AppPresentationOverridesCodec {
                 put(KEY_CONTENT_SOURCE, entry.resolvedContentSource().id)
             } else {
                 put(KEY_COMPACT_TEXT, entry.compactTextSource.id)
+            }
+            if (entry.soundMode != AppNotificationSoundMode.DEFAULT) {
+                put(KEY_SOUND_MODE, entry.soundMode.id)
+                entry.normalizedSoundUri()?.let { put(KEY_SOUND_URI, it) }
             }
         }
     }

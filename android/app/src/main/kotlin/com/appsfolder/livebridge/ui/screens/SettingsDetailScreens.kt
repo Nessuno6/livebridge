@@ -660,6 +660,12 @@ fun SettingsAppConfigScreen(
                     onClick = { viewModel.setConvertedSound(!state.convertedSound) }
                 )
                 OneUiListRow(
+                    title = s.perAppSoundTitle,
+                    summary = s.perAppSoundDescription,
+                    trailing = { OneUiSwitch(state.perAppSound, viewModel::setPerAppSound) },
+                    onClick = { viewModel.setPerAppSound(!state.perAppSound) }
+                )
+                OneUiListRow(
                     title = s.convertedVibrationTitle,
                     summary = s.convertedVibrationDescription,
                     trailing = { OneUiSwitch(state.convertedVibration, viewModel::setConvertedVibration) },

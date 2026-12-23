@@ -1,8 +1,14 @@
 package com.appsfolder.livebridge.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -1521,11 +1527,54 @@ private fun AppPresentationEditorSheet(
     onDismiss: () -> Unit
 ) {
     val c = OneUi.colors
+    val context = LocalContext.current
     var current by remember(initialValue) { mutableStateOf(initialValue) }
 
     fun update(next: PresentationOverrideUi) {
         current = next
         onChanged(next)
+    }
+
+    val soundPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val pickedUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        }
+        if (pickedUri == null) {
+            update(current.copy(soundMode = PresentationOverrideUi.SoundMode.SILENT, soundUri = null))
+        } else {
+            update(current.copy(soundMode = PresentationOverrideUi.SoundMode.CUSTOM, soundUri = pickedUri.toString()))
+        }
+    }
+
+    val customSoundTitle = remember(current.soundUri) {
+        val raw = current.soundUri?.trim().orEmpty()
+        if (raw.isEmpty()) {
+            null
+        } else {
+            runCatching {
+                RingtoneManager.getRingtone(context, Uri.parse(raw))?.getTitle(context)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    fun launchSoundPicker() {
+        val existingUri = current.soundUri?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            runCatching { Uri.parse(it) }.getOrNull()
+        } ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "$title — ${strings.notificationSoundTitle}")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+        }
+        runCatching { soundPickerLauncher.launch(intent) }
     }
 
     OneUiBottomSheet(onDismiss = onDismiss) {
@@ -1639,6 +1688,38 @@ private fun AppPresentationEditorSheet(
                             OneUiRadioIndicator(current.iconSource == PresentationOverrideUi.IconSource.APP)
                         },
                         onClick = { update(current.copy(iconSource = PresentationOverrideUi.IconSource.APP)) }
+                    )
+                }
+
+                OneUiSectionLabel(strings.notificationSoundTitle)
+                OneUiCardGroup(containerColor = c.background) {
+                    OneUiListRow(
+                        title = strings.soundDefaultOption,
+                        summary = strings.soundDefaultDescription,
+                        trailing = {
+                            OneUiRadioIndicator(current.soundMode == PresentationOverrideUi.SoundMode.DEFAULT)
+                        },
+                        onClick = {
+                            update(current.copy(soundMode = PresentationOverrideUi.SoundMode.DEFAULT, soundUri = null))
+                        }
+                    )
+                    OneUiListRow(
+                        title = strings.soundCustomOption,
+                        summary = customSoundTitle ?: strings.soundPickPrompt,
+                        trailing = {
+                            OneUiRadioIndicator(current.soundMode == PresentationOverrideUi.SoundMode.CUSTOM)
+                        },
+                        onClick = { launchSoundPicker() }
+                    )
+                    OneUiListRow(
+                        title = strings.soundSilentOption,
+                        showDivider = false,
+                        trailing = {
+                            OneUiRadioIndicator(current.soundMode == PresentationOverrideUi.SoundMode.SILENT)
+                        },
+                        onClick = {
+                            update(current.copy(soundMode = PresentationOverrideUi.SoundMode.SILENT, soundUri = null))
+                        }
                     )
                 }
             }

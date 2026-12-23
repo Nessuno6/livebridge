@@ -265,10 +265,17 @@ class LiveUpdateNotificationListenerService : NotificationListenerService() {
 
     private fun processIncomingNotification(sbn: StatusBarNotification): Boolean {
         val ranking = Ranking()
-        val channelName = try {
-            if (currentRanking.getRanking(sbn.key, ranking)) ranking.channel?.name?.toString() else null
-        } catch (_: Exception) { null }
+        val hasRanking = try {
+            currentRanking.getRanking(sbn.key, ranking)
+        } catch (_: Exception) { false }
+        val sourceChannel = if (hasRanking && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ranking.channel
+        } else {
+            null
+        }
+        val channelName = sourceChannel?.name?.toString()
         SourceChannelStore.observe(applicationContext, sbn.packageName, sbn.notification.channelId, channelName)
+        LiveUpdateNotifier.recordSourceChannelSound(sbn.packageName, sbn.notification.channelId, sourceChannel)
         if (prefs.getConverterEnabled() &&
             prefs.getAccessoryBatteryLiveEnabled() &&
             AccessoryBatteryLiveMonitor.hasBluetoothConnectPermission(applicationContext) &&

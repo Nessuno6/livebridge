@@ -2,6 +2,7 @@ package com.appsfolder.livebridge.liveupdate
 
 import android.app.Notification
 import android.app.NotificationChannel
+import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ClipData
@@ -25,6 +26,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.service.notification.StatusBarNotification
@@ -35,6 +37,7 @@ import androidx.core.graphics.drawable.IconCompat
 import com.appsfolder.livebridge.R
 import com.appsfolder.livebridge.wear.WearBridge
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
@@ -164,6 +167,159 @@ object LiveUpdateNotifier {
     private val programmaticMirrorCancelDeadlines = mutableMapOf<Int, Long>()
     private var callMirrorGenerationCounter = 0L
     private var animationGenerationCounter = 0L
+    private val sourceChannelSoundCache = ConcurrentHashMap<String, SourceChannelSoundInfo>()
+
+    internal fun recordSourceChannelSound(
+        packageName: String,
+        channelId: String?,
+        channel: NotificationChannel?
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || channel == null) return
+        val pkgLower = packageName.trim().lowercase(Locale.ROOT)
+        if (pkgLower.isEmpty()) return
+        val key = "$pkgLower|${channelId?.trim().orEmpty()}"
+        val rawSound = channel.sound?.takeIf { it != Uri.EMPTY && it.toString().isNotBlank() }
+        val importance = channel.importance
+        val audible = importance >= NotificationManager.IMPORTANCE_DEFAULT && rawSound != null
+        val vibrating = importance >= NotificationManager.IMPORTANCE_DEFAULT && channel.shouldVibrate()
+        sourceChannelSoundCache[key] = SourceChannelSoundInfo(
+            soundUri = rawSound,
+            isAudible = audible,
+            hasVibration = vibrating
+        )
+    }
+
+    private fun ensurePerAppChannel(
+        context: Context,
+        packageName: String,
+        appName: String,
+        soundUri: Uri?,
+        vibrating: Boolean
+    ): String {
+        val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val effectiveSoundUri = soundUri?.takeIf { it != Uri.EMPTY && it.toString().isNotBlank() } ?: defaultUri
+        val channelId = PerAppSoundPolicy.channelId(packageName, effectiveSoundUri?.toString(), vibrating)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return channelId
+
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val groupName = NativeAppStrings.text(
+            context,
+            "Per-app sounds",
+            "Звуки приложений",
+            "Sonidos por app",
+            "App-Töne"
+        )
+        runCatching {
+            manager.createNotificationChannelGroup(
+                NotificationChannelGroup(PerAppSoundPolicy.CHANNEL_GROUP_ID, groupName)
+            )
+        }
+
+        val displayName = appName.trim().ifEmpty { packageName }
+        val descriptionText = NativeAppStrings.text(
+            context,
+            "Live updates from $displayName",
+            "Живые уведомления из $displayName",
+            "Actualizaciones en vivo de $displayName",
+            "Live-Updates von $displayName"
+        )
+        val lockscreenVisibility = mirrorChannelLockscreenVisibility(context)
+        val existing = manager.getNotificationChannel(channelId)
+        if (existing != null) {
+            val needsUpdate = existing.name?.toString() != displayName ||
+                existing.description != descriptionText ||
+                existing.lockscreenVisibility != lockscreenVisibility ||
+                existing.group != PerAppSoundPolicy.CHANNEL_GROUP_ID
+            if (needsUpdate) {
+                existing.name = displayName
+                existing.description = descriptionText
+                existing.lockscreenVisibility = lockscreenVisibility
+                existing.group = PerAppSoundPolicy.CHANNEL_GROUP_ID
+                runCatching { manager.createNotificationChannel(existing) }
+            }
+            return channelId
+        }
+
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        val created = NotificationChannel(
+            channelId,
+            displayName,
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            group = PerAppSoundPolicy.CHANNEL_GROUP_ID
+            description = descriptionText
+            enableVibration(vibrating)
+            setSound(effectiveSoundUri, audioAttrs)
+            this.lockscreenVisibility = lockscreenVisibility
+        }
+        val createResult = runCatching { manager.createNotificationChannel(created) }
+        if (createResult.isFailure && effectiveSoundUri != defaultUri) {
+            created.setSound(defaultUri, audioAttrs)
+            runCatching { manager.createNotificationChannel(created) }
+        }
+
+        // Remove obsolete channel revisions for this package so Android Settings stays clean.
+        val pkgPrefix = PerAppSoundPolicy.channelPrefixForPackage(packageName)
+        runCatching {
+            manager.notificationChannels
+                .filter { it.id.startsWith(pkgPrefix) && it.id != channelId }
+                .forEach { old -> runCatching { manager.deleteNotificationChannel(old.id) } }
+        }
+        return channelId
+    }
+
+    private fun resolveEffectiveMirrorChannel(
+        context: Context,
+        sbn: StatusBarNotification,
+        appName: String,
+        mirrorChannel: MirrorNotificationChannel,
+        appPresentationOverride: AppPresentationOverride,
+        perAppSoundEnabled: Boolean,
+        globalSoundEnabled: Boolean,
+        globalVibrationEnabled: Boolean
+    ): ResolvedMirrorChannel {
+        val pkgLower = sbn.packageName.trim().lowercase(Locale.ROOT)
+        val sourceChannelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            sbn.notification.channelId?.trim().orEmpty()
+        } else {
+            ""
+        }
+        val sourceInfo = sourceChannelSoundCache["$pkgLower|$sourceChannelId"]
+        val decision = PerAppSoundPolicy.resolve(
+            override = appPresentationOverride,
+            isCallChannel = mirrorChannel == MirrorNotificationChannel.CALLS,
+            perAppSoundEnabled = perAppSoundEnabled,
+            globalSoundEnabled = globalSoundEnabled,
+            globalVibrationEnabled = globalVibrationEnabled,
+            hasSourceSoundInfo = sourceInfo != null,
+            sourceIsAudible = sourceInfo?.isAudible == true,
+            sourceHasVibration = sourceInfo?.hasVibration == true,
+            sourceSoundUri = sourceInfo?.soundUri?.toString()
+        )
+        if (decision.usePerAppChannel) {
+            val uri = decision.soundUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
+            val perAppId = ensurePerAppChannel(
+                context = context,
+                packageName = sbn.packageName,
+                appName = appName,
+                soundUri = uri,
+                vibrating = decision.vibrating
+            )
+            return ResolvedMirrorChannel(
+                channelId = perAppId,
+                audible = decision.audible,
+                vibrating = decision.vibrating
+            )
+        }
+        return ResolvedMirrorChannel(
+            channelId = mirrorChannel.id(decision.audible, decision.vibrating),
+            audible = decision.audible,
+            vibrating = decision.vibrating
+        )
+    }
 
     @Synchronized
     fun ensureChannel(context: Context) {
@@ -288,7 +444,8 @@ object LiveUpdateNotifier {
                     ?: return@runCatching emptyList()
             notificationManager.activeNotifications
                 .filter {
-                    MirrorNotificationChannel.CALLS.matches(it.notification.channelId)
+                    MirrorNotificationChannel.CALLS.matches(it.notification.channelId) ||
+                        it.notification.category == Notification.CATEGORY_CALL
                 }
                 .map { it.id }
         }.getOrDefault(emptyList())
@@ -1487,8 +1644,10 @@ object LiveUpdateNotifier {
 
     private fun isMirrorNotificationChannel(channelId: String?): Boolean {
         val normalized = channelId?.trim().orEmpty()
-        return normalized.isNotEmpty() &&
+        return normalized.isNotEmpty() && (
+            PerAppSoundPolicy.isPerAppChannelId(normalized) ||
                 MirrorNotificationChannel.entries.any { it.matches(normalized) }
+        )
     }
 
     private fun mirrorChannelForSmartRule(ruleId: String?): MirrorNotificationChannel {
@@ -1882,7 +2041,19 @@ object LiveUpdateNotifier {
         val hideLockscreenContent = runtimePrefs.getHideLockscreenContentEnabled()
         val convertedNotificationSound =
             runtimePrefs.getConvertedNotificationSoundEnabled()
+        val perAppNotificationSound =
+            runtimePrefs.getPerAppNotificationSoundEnabled()
         val convertedNotificationVibration = runtimePrefs.getConvertedNotificationVibrationEnabled()
+        val effectiveChannel = resolveEffectiveMirrorChannel(
+            context = context,
+            sbn = sbn,
+            appName = appName,
+            mirrorChannel = mirrorChannel,
+            appPresentationOverride = appPresentationOverride,
+            perAppSoundEnabled = perAppNotificationSound,
+            globalSoundEnabled = convertedNotificationSound,
+            globalVibrationEnabled = convertedNotificationVibration
+        )
         val visibility = when {
             preferMediaControls &&
                     !runtimePrefs.getSmartMediaPlaybackShowOnLockScreen() ->
@@ -1935,7 +2106,7 @@ object LiveUpdateNotifier {
 
         val builder = NotificationCompat.Builder(
             context,
-            mirrorChannel.id(convertedNotificationSound, convertedNotificationVibration)
+            effectiveChannel.channelId
         )
             .setContentTitle(if (contentTitle == "Live update in progress") NativeAppStrings.text(context, contentTitle, contentTitle, "Actualización en curso", "Live Update läuft") else contentTitle)
             .setContentText(if (contentText == "Live update in progress") NativeAppStrings.text(context, contentText, contentText, "Actualización en curso", "Live Update läuft") else contentText)
@@ -1971,12 +2142,12 @@ object LiveUpdateNotifier {
             builder.setTimeoutAfter(25_000L)
         }
 
-        if (!convertedNotificationSound && !convertedNotificationVibration) {
+        if (!effectiveChannel.audible && !effectiveChannel.vibrating) {
             builder.setSilent(true).setDefaults(0)
         } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             builder.setDefaults(
-                (if (convertedNotificationSound) Notification.DEFAULT_SOUND else 0) or
-                    (if (convertedNotificationVibration) Notification.DEFAULT_VIBRATE else 0)
+                (if (effectiveChannel.audible) Notification.DEFAULT_SOUND else 0) or
+                    (if (effectiveChannel.vibrating) Notification.DEFAULT_VIBRATE else 0)
             )
         }
 
@@ -2259,7 +2430,7 @@ object LiveUpdateNotifier {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             // Update existing mirrors too, including those whose originals were removed.
             for (sbn in manager.activeNotifications) {
-                if (!MirrorNotificationChannel.entries.any { it.matches(sbn.notification.channelId) }) continue
+                if (!isMirrorNotificationChannel(sbn.notification.channelId)) continue
                 val notification = sbn.notification
                 if ((notification.flags and Notification.FLAG_LOCAL_ONLY != 0) == localOnly) continue
                 applyWearOsBridging(notification, prefs)
@@ -5287,6 +5458,18 @@ object LiveUpdateNotifier {
     private data class MirrorChannelText(
         val name: String,
         val description: String
+    )
+
+    private data class SourceChannelSoundInfo(
+        val soundUri: Uri?,
+        val isAudible: Boolean,
+        val hasVibration: Boolean
+    )
+
+    private data class ResolvedMirrorChannel(
+        val channelId: String,
+        val audible: Boolean,
+        val vibrating: Boolean
     )
 
     private data class BitmapContrastStats(

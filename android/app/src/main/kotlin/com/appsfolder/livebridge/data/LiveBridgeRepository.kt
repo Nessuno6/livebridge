@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutManagerCompat
 import com.appsfolder.livebridge.R
+import com.appsfolder.livebridge.liveupdate.AppNotificationSoundMode
 import com.appsfolder.livebridge.liveupdate.AppPresentationOverride
 import com.appsfolder.livebridge.liveupdate.AppPresentationOverridesCodec
 import com.appsfolder.livebridge.liveupdate.AppPresentationOverridesLoader
@@ -64,11 +65,14 @@ data class PresentationOverrideUi(
     val titleSource: TitleSource = TitleSource.NOTIFICATION_TITLE,
     val contentSource: ContentSource = ContentSource.NOTIFICATION_TEXT,
     val iconSource: IconSource = IconSource.NOTIFICATION,
-    val removeOriginalMessage: Boolean = true
+    val removeOriginalMessage: Boolean = true,
+    val soundMode: SoundMode = SoundMode.DEFAULT,
+    val soundUri: String? = null
 ) {
     enum class TitleSource { NOTIFICATION_TITLE, APP_TITLE }
     enum class ContentSource { NOTIFICATION_TEXT, NOTIFICATION_TITLE }
     enum class IconSource { NOTIFICATION, APP }
+    enum class SoundMode { DEFAULT, CUSTOM, SILENT }
 }
 
 data class PresentationOverridesUiState(
@@ -489,15 +493,32 @@ class LiveBridgeRepository(private val appContext: Context) {
             NotificationIconSource.NOTIFICATION -> PresentationOverrideUi.IconSource.NOTIFICATION
             NotificationIconSource.APP -> PresentationOverrideUi.IconSource.APP
         }
+        val sm = when (soundMode) {
+            AppNotificationSoundMode.DEFAULT -> PresentationOverrideUi.SoundMode.DEFAULT
+            AppNotificationSoundMode.CUSTOM -> PresentationOverrideUi.SoundMode.CUSTOM
+            AppNotificationSoundMode.SILENT -> PresentationOverrideUi.SoundMode.SILENT
+        }
         return PresentationOverrideUi(
             titleSource = t,
             contentSource = c,
             iconSource = i,
-            removeOriginalMessage = removeOriginalMessage
+            removeOriginalMessage = removeOriginalMessage,
+            soundMode = sm,
+            soundUri = normalizedSoundUri()
         )
     }
 
     private fun PresentationOverrideUi.toInternal(): AppPresentationOverride {
+        val internalSoundMode = when (soundMode) {
+            PresentationOverrideUi.SoundMode.DEFAULT -> AppNotificationSoundMode.DEFAULT
+            PresentationOverrideUi.SoundMode.CUSTOM -> AppNotificationSoundMode.CUSTOM
+            PresentationOverrideUi.SoundMode.SILENT -> AppNotificationSoundMode.SILENT
+        }
+        val cleanSoundUri = if (internalSoundMode == AppNotificationSoundMode.CUSTOM) {
+            soundUri?.trim()?.takeIf { it.isNotEmpty() }
+        } else {
+            null
+        }
         return AppPresentationOverride(
             iconSource = when (iconSource) {
                 PresentationOverrideUi.IconSource.NOTIFICATION -> NotificationIconSource.NOTIFICATION
@@ -511,7 +532,13 @@ class LiveBridgeRepository(private val appContext: Context) {
                 PresentationOverrideUi.ContentSource.NOTIFICATION_TEXT -> NotificationContentSource.NOTIFICATION_TEXT
                 PresentationOverrideUi.ContentSource.NOTIFICATION_TITLE -> NotificationContentSource.NOTIFICATION_TITLE
             },
-            removeOriginalMessage = removeOriginalMessage
+            removeOriginalMessage = removeOriginalMessage,
+            soundMode = if (internalSoundMode == AppNotificationSoundMode.CUSTOM && cleanSoundUri == null) {
+                AppNotificationSoundMode.DEFAULT
+            } else {
+                internalSoundMode
+            },
+            soundUri = cleanSoundUri
         )
     }
 
@@ -962,6 +989,7 @@ class LiveBridgeRepository(private val appContext: Context) {
                     put("hide_lockscreen_content_enabled", prefs.getHideLockscreenContentEnabled())
                     put("converted_notification_vibration_enabled", prefs.getConvertedNotificationVibrationEnabled())
                     put("converted_notification_sound_enabled", prefs.getConvertedNotificationSoundEnabled())
+                    put("per_app_notification_sound_enabled", prefs.getPerAppNotificationSoundEnabled())
                     put("hints_disabled", prefs.getHintsDisabled())
                     put("update_checks_enabled", prefs.getUpdateChecksEnabled())
                     put("app_language", prefs.getAppLanguageTag())

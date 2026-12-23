@@ -122,6 +122,7 @@ data class LiveBridgeUiState(
     val preventMirrorDismiss: Boolean = false,
     val hideLockscreenContent: Boolean = false,
     val convertedSound: Boolean = false,
+    val perAppSound: Boolean = false,
     val convertedVibration: Boolean = false,
     val hintsDisabled: Boolean = false,
     // Settings: Channels & Text Filters
@@ -255,6 +256,7 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
                 preventMirrorDismiss = prefs.getPreventMirrorDismissEnabled(),
                 hideLockscreenContent = prefs.getHideLockscreenContentEnabled(),
                 convertedSound = prefs.getConvertedNotificationSoundEnabled(),
+                perAppSound = prefs.getPerAppNotificationSoundEnabled(),
                 convertedVibration = prefs.getConvertedNotificationVibrationEnabled(),
                 hintsDisabled = prefs.getHintsDisabled(),
                 textFilters = textFilters,
@@ -748,6 +750,12 @@ class LiveBridgeViewModel(application: Application) : AndroidViewModel(applicati
         repo.prefs.setConvertedNotificationSoundEnabled(v)
         LiveUpdateNotifier.ensureChannel(getApplication())
         _uiState.update { it.copy(convertedSound = v) }
+    }
+
+    fun setPerAppSound(v: Boolean) {
+        repo.prefs.setPerAppNotificationSoundEnabled(v)
+        LiveUpdateNotifier.ensureChannel(getApplication())
+        _uiState.update { it.copy(perAppSound = v) }
     }
 
     fun setConvertedVibration(v: Boolean) {
